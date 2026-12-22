@@ -128,7 +128,10 @@ include __DIR__ . '/../../includes/header.php';
                                 <?= $acc['show_on_invoice'] ? 'Showing on Invoice' : 'Hidden' ?>
                             </a>
                         </td>
-                        <td class="text-end">
+                        <td class="text-end text-nowrap">
+                            <a href="<?= BASE_URL ?>/modules/accounts/ledger.php?id=<?= $acc['id'] ?>" class="btn btn-sm btn-outline-primary" title="Account Ledger / Statement">
+                                <i class="bi bi-journal-text me-1"></i> Ledger
+                            </a>
                             <button type="button" class="btn btn-sm btn-light border" onclick='editAccount(<?= json_encode($acc) ?>)' title="Edit Details">
                                 <i class="bi bi-pencil"></i>
                             </button>
