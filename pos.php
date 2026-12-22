@@ -7,7 +7,7 @@ require_once __DIR__ . '/includes/functions.php';
 check_auth();
 require_permission('pos');
 
-$customers = $conn->query("SELECT id, name, name_ur, phone, current_balance, credit_limit FROM customers WHERE status = 'active' ORDER BY name ASC");
+$customers = $conn->query("SELECT id, name, name_ur, phone, current_balance, credit_limit FROM customers WHERE status = 'active' ORDER BY (id = 1 OR name LIKE '%Walk%') DESC, name ASC");
 $accounts = $conn->query("SELECT id, name, name_ur, account_type FROM financial_accounts ORDER BY id ASC");
 $categories = $conn->query("SELECT c.id, c.name, c.name_ur, COUNT(p.id) as product_count 
                            FROM categories c 
@@ -205,12 +205,17 @@ include __DIR__ . '/includes/header.php';
                 
                 <!-- Customer Selection -->
                 <div class="mb-3">
-                    <label class="form-label small fw-bold">Select Customer (کھاتہ دار)</label>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small fw-bold mb-0">Select Customer (کھاتہ دار)</label>
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" data-bs-toggle="modal" data-bs-target="#modalPosQuickCustomer">
+                            <i class="bi bi-person-plus-fill me-1"></i>New Customer
+                        </button>
+                    </div>
                     <select id="customerId" class="form-select">
                         <?php while ($c = $customers->fetch_assoc()): 
                             $is_walkin_val = ($c['id'] == 1 || stripos($c['name'], 'walk') !== false) ? 1 : 0;
                         ?>
-                            <option value="<?= $c['id'] ?>" data-balance="<?= $c['current_balance'] ?>" data-limit="<?= $c['credit_limit'] ?>" data-is-walkin="<?= $is_walkin_val ?>">
+                            <option value="<?= $c['id'] ?>" data-balance="<?= $c['current_balance'] ?>" data-limit="<?= $c['credit_limit'] ?>" data-is-walkin="<?= $is_walkin_val ?>" <?= $is_walkin_val ? 'selected' : '' ?>>
                                 <?= clean_input($c['name']) ?> (<?= clean_input($c['phone']) ?>)
                             </option>
                         <?php endwhile; ?>
@@ -1090,6 +1095,84 @@ function onBarcodeFailure(error) {
         </div>
     </div>
 </div>
+
+<!-- Quick Add Customer Modal (Real-time Inside POS) -->
+<div class="modal fade" id="modalPosQuickCustomer" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fs-6 fw-bold"><i class="bi bi-person-plus-fill me-1 text-primary"></i> Add New Customer (نیا گاہک)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Customer Name *</label>
+                    <input type="text" id="posNewCustName" class="form-control" placeholder="e.g. Bilal Contractors">
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Phone</label>
+                        <input type="text" id="posNewCustPhone" class="form-control" placeholder="03xx-xxxxxxx">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Type / Price Tier</label>
+                        <select id="posNewCustType" class="form-select">
+                            <option value="retail">Retail</option>
+                            <option value="wholesale">Wholesale</option>
+                            <option value="contractor">Contractor</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Credit Limit (<?= CURRENCY ?>)</label>
+                        <input type="number" step="0.5" min="0" id="posNewCustLimit" class="form-control" value="0">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Address</label>
+                        <input type="text" id="posNewCustAddr" class="form-control" placeholder="Optional">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm px-4" id="btnPosSaveCustomer"><i class="bi bi-save me-1"></i> Save & Select</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+$('#btnPosSaveCustomer').click(function() {
+    const name = $('#posNewCustName').val().trim();
+    if (!name) { alert('Customer name is required.'); return; }
+    $(this).prop('disabled', true).text('Saving...');
+    $.post('<?= BASE_URL ?>/ajax/customers.php', {
+        action: 'quick_add',
+        name: name,
+        phone: $('#posNewCustPhone').val().trim(),
+        customer_type: $('#posNewCustType').val(),
+        credit_limit: $('#posNewCustLimit').val() || 0,
+        address: $('#posNewCustAddr').val().trim()
+    }, function(res) {
+        $('#btnPosSaveCustomer').prop('disabled', false).html('<i class="bi bi-save me-1"></i> Save & Select');
+        if (res.success) {
+            const c = res.data;
+            const label = c.name + (c.phone ? ' (' + c.phone + ')' : ' ()');
+            const $opt = $(`<option value="${c.id}" data-balance="0" data-limit="${c.credit_limit}" data-is-walkin="0"></option>`).text(label);
+            $('#customerId').append($opt).val(c.id).trigger('change');
+            if (c.customer_type) {
+                $('#priceTier').val(c.customer_type).trigger('change');
+            }
+            bootstrap.Modal.getInstance(document.getElementById('modalPosQuickCustomer')).hide();
+            $('#posNewCustName, #posNewCustPhone, #posNewCustAddr').val('');
+            $('#posNewCustLimit').val('0');
+        } else {
+            alert('Error: ' + res.message);
+        }
+    }, 'json');
+});
+</script>
 
 <!-- Quick Add Custom Unit Modal (Inside POS) -->
 <div class="modal fade" id="modalPosQuickUnit" tabindex="-1">

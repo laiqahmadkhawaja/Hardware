@@ -9,7 +9,7 @@ if (!has_permission('laybys') && !has_permission('sales')) {
     require_permission('laybys');
 }
 
-$customers = $conn->query("SELECT id, name, phone FROM customers WHERE status = 'active' ORDER BY name ASC");
+$customers = $conn->query("SELECT id, name, phone FROM customers WHERE status = 'active' ORDER BY (id = 1 OR name LIKE '%Walk%') DESC, name ASC");
 $accounts = $conn->query("SELECT id, name FROM financial_accounts ORDER BY id ASC");
 $units_res = $conn->query("SELECT id, name, code, allow_decimal, step_value FROM units ORDER BY name ASC");
 $all_units = [];
