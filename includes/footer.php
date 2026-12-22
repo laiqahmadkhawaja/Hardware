@@ -96,6 +96,54 @@ $(function() {
     });
 });
 
+// Auto-bind Up/Down/Enter keyboard navigation on ALL product search dropdowns (.search-results-floating)
+(function() {
+    document.querySelectorAll('.search-results-floating').forEach(function(dropdown) {
+        const wrapper = dropdown.closest('.card, .position-relative') || dropdown.parentElement;
+        if (!wrapper) return;
+        const input = wrapper.querySelector('input[type="text"], input:not([type])');
+        if (!input) return;
+
+        // Auto-highlight first item whenever search results update
+        const observer = new MutationObserver(function() {
+            const items = dropdown.querySelectorAll('.search-result-item');
+            if (items.length > 0 && !dropdown.querySelector('.search-result-item.active-result')) {
+                items[0].classList.add('active-result');
+            }
+        });
+        observer.observe(dropdown, { childList: true });
+
+        input.addEventListener('keydown', function(e) {
+            if (dropdown.classList.contains('d-none')) return;
+            const items = Array.from(dropdown.querySelectorAll('.search-result-item'));
+            if (items.length === 0) return;
+
+            let idx = items.findIndex(el => el.classList.contains('active-result'));
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (idx >= 0) items[idx].classList.remove('active-result');
+                idx = (idx + 1) % items.length;
+                items[idx].classList.add('active-result');
+                items[idx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (idx >= 0) items[idx].classList.remove('active-result');
+                idx = (idx <= 0) ? items.length - 1 : idx - 1;
+                items[idx].classList.add('active-result');
+                items[idx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                const target = (idx >= 0) ? items[idx] : items[0];
+                if (target) target.click();
+            } else if (e.key === 'Escape') {
+                dropdown.classList.add('d-none');
+            }
+        }, true);
+    });
+})();
+
 // Sidebar Toggle & Dismiss on Mobile
 (function() {
     const toggle = document.getElementById('sidebarToggle');

@@ -263,8 +263,10 @@ body.app-layout {
     align-items: center;
 }
 
-.search-result-item:hover {
-    background-color: #f8fafc;
+.search-result-item:hover,
+.search-result-item.active-result {
+    background-color: #eff6ff;
+    border-left: 3px solid #2563eb;
 }
 
 /* Camera Barcode Scanner Alignment Guide & Laser */
