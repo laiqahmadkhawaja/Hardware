@@ -604,3 +604,17 @@ body.app-layout {
     font-weight: 800;
     color: #2563eb;
 }
+
+/* DataTables padding inside .card-custom */
+.card-custom .dataTables_wrapper {
+    padding: 0.75rem 1rem;
+}
+.card-custom .dataTables_wrapper .dataTables_filter input {
+    border-radius: 6px;
+    padding: 0.3rem 0.6rem;
+}
+@media print {
+    .dataTables_length, .dataTables_filter, .dataTables_info, .dataTables_paginate {
+        display: none !important;
+    }
+}

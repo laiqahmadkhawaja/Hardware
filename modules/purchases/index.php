@@ -120,6 +120,14 @@ include __DIR__ . '/../../includes/header.php';
                                 <?php endif; ?>
                             </td>
                             <td class="text-end text-nowrap">
+                                <a href="<?= BASE_URL ?>/modules/purchases/view.php?id=<?= $p['id'] ?>" class="btn btn-sm btn-light border" title="View Purchase">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <?php if (can_edit_records()): ?>
+                                    <a href="<?= BASE_URL ?>/modules/purchases/edit.php?id=<?= $p['id'] ?>" class="btn btn-sm btn-outline-primary" title="Edit Purchase">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                <?php endif; ?>
                                 <?php if (can_delete_records()): ?>
                                     <a href="?action=delete&id=<?= $p['id'] ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this purchase bill and reverse stock/ledger?')" title="Delete Purchase">
                                         <i class="bi bi-trash"></i>

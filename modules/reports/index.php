@@ -116,20 +116,40 @@ include __DIR__ . '/../../includes/header.php';
 <div class="card card-custom mb-3 d-print-none">
     <div class="card-body p-3">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <ul class="nav nav-pills">
+            <ul class="nav nav-pills flex-wrap gap-1">
                 <li class="nav-item">
                     <a class="nav-link <?= $report_tab === 'pnl' ? 'active' : '' ?>" href="?tab=pnl&start_date=<?= $start_date ?>&end_date=<?= $end_date ?>">
-                        <i class="bi bi-graph-up me-1"></i> Profit & Loss (نفع و نقصان)
+                        <i class="bi bi-graph-up me-1"></i> Profit & Loss
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= $report_tab === 'item_sales' ? 'active' : '' ?>" href="?tab=item_sales&start_date=<?= $start_date ?>&end_date=<?= $end_date ?>">
+                        <i class="bi bi-box-seam me-1"></i> Item-wise Sales
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= $report_tab === 'customer_sales' ? 'active' : '' ?>" href="?tab=customer_sales&start_date=<?= $start_date ?>&end_date=<?= $end_date ?>">
+                        <i class="bi bi-people me-1"></i> Customer Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= $report_tab === 'supplier_purchases' ? 'active' : '' ?>" href="?tab=supplier_purchases&start_date=<?= $start_date ?>&end_date=<?= $end_date ?>">
+                        <i class="bi bi-truck me-1"></i> Purchase & Supplier
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= $report_tab === 'stock_valuation' ? 'active' : '' ?>" href="?tab=stock_valuation&start_date=<?= $start_date ?>&end_date=<?= $end_date ?>">
+                        <i class="bi bi-boxes me-1"></i> Stock Valuation
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= $report_tab === 'balance_sheet' ? 'active' : '' ?>" href="?tab=balance_sheet&start_date=<?= $start_date ?>&end_date=<?= $end_date ?>">
-                        <i class="bi bi-scale me-1"></i> Balance Sheet (ترازنامہ)
+                        <i class="bi bi-scale me-1"></i> Balance Sheet
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= $report_tab === 'trial_balance' ? 'active' : '' ?>" href="?tab=trial_balance&start_date=<?= $start_date ?>&end_date=<?= $end_date ?>">
-                        <i class="bi bi-journal-check me-1"></i> Trial Balance (میزان چٹھا)
+                        <i class="bi bi-journal-check me-1"></i> Trial Balance
                     </a>
                 </li>
             </ul>
@@ -514,6 +534,216 @@ include __DIR__ . '/../../includes/header.php';
                         <td class="text-end font-monospace text-info"><?= CURRENCY ?> <?= number_format($total_assets, 2) ?></td>
                         <td class="text-end font-monospace text-info"><?= CURRENCY ?> <?= number_format($total_liabilities_equity, 2) ?></td>
                     </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+<?php elseif ($report_tab === 'item_sales'):
+    $item_stmt = $conn->prepare("SELECT p.code, p.name, c.name as category_name, u.code as unit_code,
+                                        SUM(si.base_quantity) as qty_sold,
+                                        SUM(si.total) as revenue,
+                                        SUM(si.base_quantity * si.cost_price) as total_cost
+                                 FROM sale_items si
+                                 JOIN sales s ON si.sale_id = s.id
+                                 JOIN products p ON si.product_id = p.id
+                                 JOIN units u ON p.base_unit_id = u.id
+                                 LEFT JOIN categories c ON p.category_id = c.id
+                                 WHERE s.date BETWEEN ? AND ?
+                                 GROUP BY p.id
+                                 ORDER BY revenue DESC");
+    $item_stmt->bind_param("ss", $start_date, $end_date);
+    $item_stmt->execute();
+    $item_rows = $item_stmt->get_result();
+?>
+    <div class="card card-custom">
+        <div class="card-header fw-bold">Item-wise Sales & Profit Report (<?= $start_date ?> to <?= $end_date ?>)</div>
+        <div class="table-responsive">
+            <table class="table table-hover table-custom align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Product Name</th>
+                        <th>Category</th>
+                        <th class="text-end">Qty Sold</th>
+                        <th class="text-end">Revenue</th>
+                        <th class="text-end">COGS</th>
+                        <th class="text-end">Gross Profit</th>
+                        <th class="text-end">Margin %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php while ($ir = $item_rows->fetch_assoc()):
+                        $rev = (float)$ir['revenue'];
+                        $cost = (float)$ir['total_cost'];
+                        $gp = $rev - $cost;
+                        $margin = $rev > 0 ? ($gp / $rev) * 100 : 0;
+                    ?>
+                        <tr>
+                            <td class="font-monospace small"><?= clean_input($ir['code']) ?></td>
+                            <td class="fw-semibold"><?= clean_input($ir['name']) ?></td>
+                            <td><?= clean_input($ir['category_name'] ?: '-') ?></td>
+                            <td class="text-end fw-bold"><?= format_qty($ir['qty_sold'], true) ?> <?= clean_input($ir['unit_code']) ?></td>
+                            <td class="text-end"><?= format_currency($rev) ?></td>
+                            <td class="text-end text-muted"><?= format_currency($cost) ?></td>
+                            <td class="text-end fw-bold <?= $gp >= 0 ? 'text-success' : 'text-danger' ?>"><?= format_currency($gp) ?></td>
+                            <td class="text-end"><span class="badge <?= $margin >= 15 ? 'bg-success' : 'bg-warning text-dark' ?>"><?= number_format($margin, 1) ?>%</span></td>
+                        </tr>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+<?php elseif ($report_tab === 'customer_sales'):
+    $cust_stmt = $conn->prepare("SELECT c.id, c.name, c.phone, c.customer_type, c.current_balance,
+                                        COUNT(DISTINCT s.id) as inv_count,
+                                        IFNULL(SUM(s.grand_total), 0) as total_billed,
+                                        IFNULL(SUM(s.paid_amount), 0) as total_paid,
+                                        IFNULL((SELECT SUM(sr.grand_total) FROM sale_returns sr WHERE sr.customer_id = c.id AND sr.date BETWEEN ? AND ?), 0) as total_returns
+                                 FROM customers c
+                                 LEFT JOIN sales s ON c.id = s.customer_id AND s.date BETWEEN ? AND ?
+                                 GROUP BY c.id
+                                 ORDER BY total_billed DESC");
+    $cust_stmt->bind_param("ssss", $start_date, $end_date, $start_date, $end_date);
+    $cust_stmt->execute();
+    $cust_rows = $cust_stmt->get_result();
+?>
+    <div class="card card-custom">
+        <div class="card-header fw-bold">Customer Sales & Khata Report (<?= $start_date ?> to <?= $end_date ?>)</div>
+        <div class="table-responsive">
+            <table class="table table-hover table-custom align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Customer</th>
+                        <th>Phone</th>
+                        <th>Type</th>
+                        <th class="text-center">Invoices</th>
+                        <th class="text-end">Total Billed</th>
+                        <th class="text-end">Paid</th>
+                        <th class="text-end">Returns</th>
+                        <th class="text-end">Current Khata Due</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php while ($cr = $cust_rows->fetch_assoc()): ?>
+                        <tr>
+                            <td class="fw-semibold">
+                                <a href="<?= BASE_URL ?>/modules/customers/ledger.php?id=<?= $cr['id'] ?>" class="text-decoration-none"><?= clean_input($cr['name']) ?></a>
+                            </td>
+                            <td class="small text-muted"><?= clean_input($cr['phone']) ?></td>
+                            <td><span class="badge bg-light text-dark border text-uppercase"><?= clean_input($cr['customer_type']) ?></span></td>
+                            <td class="text-center"><?= (int)$cr['inv_count'] ?></td>
+                            <td class="text-end fw-bold"><?= format_currency($cr['total_billed']) ?></td>
+                            <td class="text-end text-success"><?= format_currency($cr['total_paid']) ?></td>
+                            <td class="text-end text-warning"><?= format_currency($cr['total_returns']) ?></td>
+                            <td class="text-end fw-bold <?= $cr['current_balance'] > 0 ? 'text-danger' : 'text-success' ?>"><?= format_currency($cr['current_balance']) ?></td>
+                        </tr>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+<?php elseif ($report_tab === 'supplier_purchases'):
+    $sup_stmt = $conn->prepare("SELECT s.id, s.name, s.company, s.phone, s.current_balance,
+                                       COUNT(p.id) as bill_count,
+                                       IFNULL(SUM(p.grand_total), 0) as total_purchased,
+                                       IFNULL(SUM(p.paid_amount), 0) as total_paid
+                                FROM suppliers s
+                                LEFT JOIN purchases p ON s.id = p.supplier_id AND p.date BETWEEN ? AND ?
+                                GROUP BY s.id
+                                ORDER BY total_purchased DESC");
+    $sup_stmt->bind_param("ss", $start_date, $end_date);
+    $sup_stmt->execute();
+    $sup_rows = $sup_stmt->get_result();
+?>
+    <div class="card card-custom">
+        <div class="card-header fw-bold">Supplier & Purchase Report (<?= $start_date ?> to <?= $end_date ?>)</div>
+        <div class="table-responsive">
+            <table class="table table-hover table-custom align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Supplier</th>
+                        <th>Company</th>
+                        <th class="text-center">Bills</th>
+                        <th class="text-end">Total Purchased</th>
+                        <th class="text-end">Paid</th>
+                        <th class="text-end">Current Payable</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php while ($sr = $sup_rows->fetch_assoc()): ?>
+                        <tr>
+                            <td class="fw-semibold">
+                                <a href="<?= BASE_URL ?>/modules/suppliers/ledger.php?id=<?= $sr['id'] ?>" class="text-decoration-none"><?= clean_input($sr['name']) ?></a>
+                            </td>
+                            <td><?= clean_input($sr['company'] ?: '-') ?></td>
+                            <td class="text-center"><?= (int)$sr['bill_count'] ?></td>
+                            <td class="text-end fw-bold"><?= format_currency($sr['total_purchased']) ?></td>
+                            <td class="text-end text-success"><?= format_currency($sr['total_paid']) ?></td>
+                            <td class="text-end fw-bold <?= $sr['current_balance'] > 0 ? 'text-danger' : 'text-success' ?>"><?= format_currency($sr['current_balance']) ?></td>
+                        </tr>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+<?php elseif ($report_tab === 'stock_valuation'):
+    $stk_res = $conn->query("SELECT p.code, p.name, c.name as category_name, u.code as unit_code,
+                                    p.retail_price, p.alert_quantity,
+                                    IFNULL(sb.quantity, 0) as qty,
+                                    IFNULL(sb.average_cost, p.cost_price) as avg_cost
+                             FROM products p
+                             JOIN units u ON p.base_unit_id = u.id
+                             LEFT JOIN categories c ON p.category_id = c.id
+                             LEFT JOIN stock_balances sb ON p.id = sb.product_id AND sb.warehouse_id = 1
+                             WHERE p.status = 'active'
+                             ORDER BY (IFNULL(sb.quantity, 0) <= p.alert_quantity) DESC, p.name ASC");
+?>
+    <div class="card card-custom">
+        <div class="card-header fw-bold">Stock Valuation & Low Stock Alert Report</div>
+        <div class="table-responsive">
+            <table class="table table-hover table-custom align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th class="text-end">In Stock</th>
+                        <th class="text-end">Avg Cost</th>
+                        <th class="text-end">Cost Valuation</th>
+                        <th class="text-end">Retail Value</th>
+                        <th class="text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php while ($st = $stk_res->fetch_assoc()):
+                        $q = (float)$st['qty'];
+                        $ac = (float)$st['avg_cost'];
+                        $rp = (float)$st['retail_price'];
+                        $is_low = ($q <= (float)$st['alert_quantity']);
+                    ?>
+                        <tr>
+                            <td class="font-monospace small"><?= clean_input($st['code']) ?></td>
+                            <td class="fw-semibold"><?= clean_input($st['name']) ?></td>
+                            <td><?= clean_input($st['category_name'] ?: '-') ?></td>
+                            <td class="text-end fw-bold"><?= format_qty($q, true) ?> <?= clean_input($st['unit_code']) ?></td>
+                            <td class="text-end"><?= format_currency($ac) ?></td>
+                            <td class="text-end fw-semibold"><?= format_currency($q * $ac) ?></td>
+                            <td class="text-end text-primary fw-semibold"><?= format_currency($q * $rp) ?></td>
+                            <td class="text-center">
+                                <?php if ($q <= 0): ?>
+                                    <span class="badge bg-danger">Out of Stock</span>
+                                <?php elseif ($is_low): ?>
+                                    <span class="badge bg-warning text-dark">Low Stock</span>
+                                <?php else: ?>
+                                    <span class="badge bg-success">Healthy</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endwhile; ?>
                 </tbody>
             </table>
         </div>

@@ -22,7 +22,7 @@ if (!$sale) {
     die("Sale invoice not found.");
 }
 
-$items_res = $conn->query("SELECT si.*, p.name as product_name, p.code as product_code, u.name as unit_name,
+$items_res = $conn->query("SELECT si.*, p.name as product_name, p.code as product_code, u.name as unit_name, u.step_value, u.allow_decimal,
                                   IFNULL((SELECT SUM(sri.quantity) FROM sale_return_items sri WHERE sri.sale_item_id = si.id), 0) as already_returned
                            FROM sale_items si
                            JOIN products p ON si.product_id = p.id
@@ -73,7 +73,7 @@ include __DIR__ . '/../../includes/header.php';
                         <td class="text-center fw-bold text-primary"><?= format_qty($rem, true) ?></td>
                         <td class="text-end"><?= number_format($it['unit_price'], 2) ?></td>
                         <td>
-                            <input type="number" step="0.5" min="0" max="<?= $rem ?>" class="form-control form-control-sm text-center ret-qty-input" value="0" <?= $rem <= 0 ? 'disabled' : '' ?>>
+                            <input type="number" step="<?= (float)($it['step_value'] ?? 1) ?>" min="0" max="<?= $rem ?>" class="form-control form-control-sm text-center ret-qty-input" value="0" <?= $rem <= 0 ? 'disabled' : '' ?>>
                         </td>
                         <td class="text-end fw-bold ret-line-total"><?= CURRENCY ?> 0.00</td>
                     </tr>

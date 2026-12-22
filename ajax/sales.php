@@ -524,4 +524,135 @@ if ($action === 'create_return') {
     }
 }
 
+if ($action === 'create_loose_return') {
+    $customer_id = (int)($data['customer_id'] ?? 1);
+    $items = $data['items'] ?? [];
+    $refund_amount = (float)($data['refund_amount'] ?? 0);
+    $refund_method = clean_input($data['refund_method'] ?? 'credit_adjustment');
+    $account_id = (int)($data['account_id'] ?? 1);
+    $notes = clean_input($data['notes'] ?? '');
+    $user_id = (int)$_SESSION['user_id'];
+    $today = date('Y-m-d');
+
+    if ($customer_id <= 0 || empty($items)) {
+        json_response(false, 'Customer and at least one return item are required.');
+    }
+
+    $conn->begin_transaction();
+    try {
+        $return_no = generate_reference_no($conn, 'sale_returns', 'SRT', 'return_no');
+        $subtotal = 0.00;
+        $validated = [];
+
+        foreach ($items as $it) {
+            $pid = (int)($it['product_id'] ?? 0);
+            $qty = (float)($it['qty'] ?? 0);
+            $price = (float)($it['price'] ?? 0);
+            $unit_id = (int)($it['unit_id'] ?? 0);
+            $conv = (float)($it['conversion_factor'] ?? 1);
+            if ($conv <= 0) $conv = 1;
+            if ($pid <= 0 || $qty <= 0) continue;
+
+            $p_row = $conn->query("SELECT id, base_unit_id, cost_price FROM products WHERE id = $pid LIMIT 1")->fetch_assoc();
+            if (!$p_row) throw new Exception("Product ID #$pid not found.");
+            if ($unit_id <= 0) {
+                $unit_id = (int)$p_row['base_unit_id'];
+                $conv = 1;
+            }
+            $base_qty = $qty * $conv;
+            $line_total = $qty * $price;
+            $subtotal += $line_total;
+
+            $validated[] = [
+                'product_id' => $pid,
+                'unit_id' => $unit_id,
+                'conversion_factor' => $conv,
+                'quantity' => $qty,
+                'base_quantity' => $base_qty,
+                'unit_price' => $price,
+                'cost_price' => (float)$p_row['cost_price'],
+                'total' => $line_total
+            ];
+        }
+
+        if (empty($validated)) {
+            throw new Exception("No valid return items.");
+        }
+
+        $grand_total = $subtotal;
+        if ($refund_method === 'credit_adjustment') {
+            $refund_amount = 0;
+            $acc_id_db = null;
+        } else {
+            $acc_id_db = $account_id;
+        }
+
+        $sr_stmt = $conn->prepare("INSERT INTO sale_returns (return_no, sale_id, customer_id, warehouse_id, user_id, date, subtotal, grand_total, refund_amount, refund_method, account_id, notes)
+                                   VALUES (?, NULL, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $sr_stmt->bind_param("siisdddsis", $return_no, $customer_id, $user_id, $today, $subtotal, $grand_total, $refund_amount, $refund_method, $acc_id_db, $notes);
+        $sr_stmt->execute();
+        $return_id = $conn->insert_id;
+
+        foreach ($validated as $vr) {
+            $sri = $conn->prepare("INSERT INTO sale_return_items (sale_return_id, sale_item_id, product_id, unit_id, conversion_factor, quantity, base_quantity, unit_price, total)
+                                   VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?)");
+            $sri->bind_param("iiiddddd", $return_id, $vr['product_id'], $vr['unit_id'], $vr['conversion_factor'], $vr['quantity'], $vr['base_quantity'], $vr['unit_price'], $vr['total']);
+            $sri->execute();
+
+            $pid = $vr['product_id'];
+            $bq = $vr['base_quantity'];
+            $conn->query("UPDATE stock_balances SET quantity = quantity + $bq WHERE product_id = $pid AND warehouse_id = 1");
+            $bal_row = $conn->query("SELECT quantity FROM stock_balances WHERE product_id = $pid AND warehouse_id = 1")->fetch_assoc();
+            $bal_after = (float)($bal_row['quantity'] ?? 0);
+
+            $sm = $conn->prepare("INSERT INTO stock_movements (product_id, warehouse_id, transaction_type, reference_no, qty_in, qty_out, balance_after, unit_cost, notes, user_id)
+                                  VALUES (?, 1, 'sale_return', ?, ?, 0, ?, ?, 'Loose Sales Return (No Bill)', ?)");
+            $sm->bind_param("isdddi", $pid, $return_no, $bq, $bal_after, $vr['cost_price'], $user_id);
+            $sm->execute();
+        }
+
+        $cl = $conn->prepare("INSERT INTO customer_ledger (customer_id, date, transaction_type, reference_no, description, debit, credit, running_balance)
+                              VALUES (?, ?, 'sale_return', ?, ?, 0, ?, 0)");
+        $desc = "Loose Sales Return ($return_no - No Bill)";
+        $cl->bind_param("isssd", $customer_id, $today, $return_no, $desc, $grand_total);
+        $cl->execute();
+
+        if ($refund_amount > 0 && $acc_id_db) {
+            $cl2 = $conn->prepare("INSERT INTO customer_ledger (customer_id, date, transaction_type, reference_no, description, debit, credit, running_balance)
+                                   VALUES (?, ?, 'payment', ?, ?, ?, 0, 0)");
+            $desc2 = "Cash Refund Paid ($return_no)";
+            $cl2->bind_param("isssd", $customer_id, $today, $return_no, $desc2, $refund_amount);
+            $cl2->execute();
+
+            $acc_up = $conn->prepare("UPDATE financial_accounts SET balance = balance - ? WHERE id = ?");
+            $acc_up->bind_param("di", $refund_amount, $acc_id_db);
+            $acc_up->execute();
+        }
+
+        recalc_customer_balance($conn, $customer_id);
+        $conn->commit();
+        log_audit($conn, 'LOOSE_SALE_RETURN', $return_no, "Created loose sales return total $grand_total");
+        json_response(true, 'Loose sales return processed and stock restored!', [
+            'return_id' => $return_id,
+            'return_no' => $return_no
+        ]);
+    } catch (Exception $e) {
+        $conn->rollback();
+        json_response(false, $e->getMessage());
+    }
+}
+
+if ($action === 'lookup_invoice') {
+    $inv = clean_input($_GET['invoice_no'] ?? '');
+    if (empty($inv)) json_response(false, 'Invoice number is required.');
+    $stmt = $conn->prepare("SELECT id, invoice_no FROM sales WHERE invoice_no = ? LIMIT 1");
+    $stmt->bind_param("s", $inv);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    if ($row) {
+        json_response(true, 'Invoice found', $row);
+    }
+    json_response(false, "Invoice '$inv' not found.");
+}
+
 json_response(false, 'Invalid action');

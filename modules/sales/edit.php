@@ -40,7 +40,7 @@ while ($r = $items_res->fetch_assoc()) {
 
 $customers = $conn->query("SELECT id, name, phone FROM customers WHERE status = 'active' ORDER BY name ASC");
 $accounts = $conn->query("SELECT id, name FROM financial_accounts ORDER BY id ASC");
-$units_res = $conn->query("SELECT id, name, code FROM units ORDER BY name ASC");
+$units_res = $conn->query("SELECT id, name, code, allow_decimal, step_value FROM units ORDER BY name ASC");
 $units_arr = [];
 while ($u = $units_res->fetch_assoc()) $units_arr[] = $u;
 
@@ -154,6 +154,8 @@ let searchRes = [];
 function renderEditCart() {
     let html = '';
     editCart.forEach((it, idx) => {
+        const uMeta = allUnits.find(u => parseInt(u.id) === parseInt(it.unit_id)) || { step_value: 1 };
+        const qStep = parseFloat(uMeta.step_value || 1);
         const line = it.qty * it.price;
         let unitOpts = '';
         allUnits.forEach(u => {
@@ -166,10 +168,10 @@ function renderEditCart() {
                     <small class="text-muted font-monospace">${it.code}</small>
                 </td>
                 <td>
-                    <select class="form-select form-select-sm" onchange="editCart[${idx}].unit_id = parseInt(this.value)">${unitOpts}</select>
+                    <select class="form-select form-select-sm" onchange="editCart[${idx}].unit_id = parseInt(this.value); renderEditCart();">${unitOpts}</select>
                 </td>
                 <td>
-                    <input type="number" step="0.5" min="0.5" class="form-control form-control-sm text-center" value="${it.qty}" onchange="editCart[${idx}].qty = Math.max(0.1, parseFloat(this.value)||1); renderEditCart();">
+                    <input type="number" step="${qStep}" min="${qStep}" class="form-control form-control-sm text-center" value="${it.qty}" onchange="editCart[${idx}].qty = Math.max(0.01, parseFloat(this.value)||1); renderEditCart();">
                 </td>
                 <td>
                     <input type="number" step="0.5" min="0" class="form-control form-control-sm text-end" value="${it.price}" onchange="editCart[${idx}].price = Math.max(0, parseFloat(this.value)||0); renderEditCart();">

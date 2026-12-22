@@ -565,11 +565,16 @@ function renderCart(focusIdx = null, focusField = null) {
 
     let rows = '';
     let wideRows = '';
-    const stepVal = window.APP_QTY_STEP || 0.5;
+    const getUnitStep = (uid) => {
+        const u = allUnits.find(x => parseInt(x.id) === parseInt(uid));
+        if (!u) return 1;
+        return parseFloat(u.step_value || (parseInt(u.allow_decimal) === 1 ? 0.1 : 1));
+    };
 
     cart.forEach((item, idx) => {
         const lineTotal = item.qty * item.price;
         const unitOpts = buildUnitOptions(item);
+        const qtyStep = getUnitStep(item.unit_id);
 
         rows += `
             <tr>
@@ -578,7 +583,7 @@ function renderCart(focusIdx = null, focusField = null) {
                     <small class="text-muted font-monospace">${item.code}</small>
                 </td>
                 <td style="width: 90px;">
-                    <input type="number" id="cartQty_${idx}" step="${stepVal}" min="0.1" max="${item.max_stock / (item.conversion_factor || 1)}" class="form-control form-control-sm text-center fw-bold px-1" value="${item.qty}" onchange="updateQty(${idx}, this.value)" onkeydown="handleCartKey(event, ${idx}, 'qty')">
+                    <input type="number" id="cartQty_${idx}" step="${qtyStep}" min="${qtyStep}" max="${item.max_stock / (item.conversion_factor || 1)}" class="form-control form-control-sm text-center fw-bold px-1" value="${item.qty}" onchange="updateQty(${idx}, this.value)" onkeydown="handleCartKey(event, ${idx}, 'qty')">
                 </td>
                 <td style="width: 105px;">
                     <select id="cartUnit_${idx}" class="form-select form-select-sm px-1" onchange="updateUnit(${idx}, this)" onkeydown="handleCartKey(event, ${idx}, 'unit')">
@@ -586,7 +591,7 @@ function renderCart(focusIdx = null, focusField = null) {
                     </select>
                 </td>
                 <td style="width: 95px;">
-                    <input type="number" id="cartPrice_${idx}" step="${stepVal}" min="0" class="form-control form-control-sm text-end px-1" value="${item.price}" onchange="updatePrice(${idx}, this.value)" onkeydown="handleCartKey(event, ${idx}, 'price')">
+                    <input type="number" id="cartPrice_${idx}" step="0.5" min="0" class="form-control form-control-sm text-end px-1" value="${item.price}" onchange="updatePrice(${idx}, this.value)" onkeydown="handleCartKey(event, ${idx}, 'price')">
                 </td>
                 <td class="fw-bold text-end" style="width: 90px;"><?= CURRENCY ?> ${lineTotal.toFixed(2)}</td>
                 <td class="text-center" style="width: 32px;">
@@ -602,7 +607,7 @@ function renderCart(focusIdx = null, focusField = null) {
                     <small class="text-muted font-monospace">${item.code} | Stock: ${item.max_stock} ${item.base_unit_name}</small>
                 </td>
                 <td style="width: 120px;">
-                    <input type="number" step="${stepVal}" min="0.1" class="form-control text-center fw-bold" value="${item.qty}" onchange="updateQty(${idx}, this.value)">
+                    <input type="number" step="${qtyStep}" min="${qtyStep}" class="form-control text-center fw-bold" value="${item.qty}" onchange="updateQty(${idx}, this.value)">
                 </td>
                 <td style="width: 150px;">
                     <select class="form-select" onchange="updateUnit(${idx}, this)">
@@ -610,7 +615,7 @@ function renderCart(focusIdx = null, focusField = null) {
                     </select>
                 </td>
                 <td style="width: 130px;">
-                    <input type="number" step="${stepVal}" min="0" class="form-control text-end" value="${item.price}" onchange="updatePrice(${idx}, this.value)">
+                    <input type="number" step="0.5" min="0" class="form-control text-end" value="${item.price}" onchange="updatePrice(${idx}, this.value)">
                 </td>
                 <td class="fw-bold text-end" style="width: 120px;"><?= CURRENCY ?> ${lineTotal.toFixed(2)}</td>
                 <td class="text-center" style="width: 45px;">

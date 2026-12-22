@@ -18,6 +18,7 @@ $page_title = $page_title ?? __('app_name');
     <!-- CSS Dependencies -->
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/bootstrap.min.css">
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/bootstrap-icons.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/datatables/dataTables.bootstrap5.min.css">
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/app.css">
     <?php if ($is_rtl): ?>
         <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/rtl.css">
