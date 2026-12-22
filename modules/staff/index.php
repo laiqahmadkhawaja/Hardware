@@ -188,6 +188,7 @@ include __DIR__ . '/../../includes/header.php';
             'pos'            => 'POS Terminal',
             'sales'          => 'Sales Register',
             'sales_return'   => 'Sales Returns',
+            'laybys'         => 'Lay-by Bookings',
             'products'       => 'Products',
             'units'          => 'Units',
             'inventory'      => 'Inventory',

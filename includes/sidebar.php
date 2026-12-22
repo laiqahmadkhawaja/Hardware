@@ -32,6 +32,13 @@ $current_self = $_SERVER['PHP_SELF'] ?? '';
             </a>
         </li>
 
+        <li class="<?= strpos($current_uri, '/modules/laybys') !== false ? 'active' : '' ?>">
+            <a href="<?= BASE_URL ?>/modules/laybys/index.php">
+                <i class="bi bi-calendar2-check"></i>
+                <span>Lay-by Bookings (لے بائے)</span>
+            </a>
+        </li>
+
         <li class="<?= strpos($current_uri, '/modules/quotations') !== false ? 'active' : '' ?>">
             <a href="<?= BASE_URL ?>/modules/quotations/index.php">
                 <i class="bi bi-file-earmark-text"></i>
