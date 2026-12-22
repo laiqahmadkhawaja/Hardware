@@ -807,6 +807,9 @@ $('#btnCheckout').click(function() {
 
     $(this).prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Processing...');
 
+    // Open blank tab synchronously on click so browser popup blocker never blocks the print tab
+    const printWin = window.open('', '_blank');
+
     $.ajax({
         url: '<?= BASE_URL ?>/ajax/sales.php',
         type: 'POST',
@@ -815,17 +818,33 @@ $('#btnCheckout').click(function() {
         success: function(res) {
             if (res.success) {
                 const fmt = $('input[name="printFormat"]:checked').val() || 'thermal';
-                if (fmt === 'thermal') {
-                    window.location.href = '<?= BASE_URL ?>/modules/sales/thermal.php?id=' + res.data.invoice_id + '&print=true';
+                const printUrl = (fmt === 'thermal')
+                    ? '<?= BASE_URL ?>/modules/sales/thermal.php?id=' + res.data.invoice_id + '&print=true'
+                    : '<?= BASE_URL ?>/modules/sales/view.php?id=' + res.data.invoice_id + '&print=true';
+
+                if (printWin && !printWin.closed) {
+                    printWin.location.href = printUrl;
                 } else {
-                    window.location.href = '<?= BASE_URL ?>/modules/sales/view.php?id=' + res.data.invoice_id + '&print=true';
+                    window.open(printUrl, '_blank');
                 }
+
+                // Reset POS for next customer
+                cart = [];
+                $('#txtDiscount').val('0');
+                $('#txtPaidAmount').val('0');
+                const walkinVal = $('#customerId option[data-is-walkin="1"]').first().val();
+                if (walkinVal) $('#customerId').val(walkinVal).trigger('change');
+                renderCart();
+                $('#btnCheckout').prop('disabled', false).html('<i class="bi bi-printer-fill me-1"></i> Complete & Print');
+                $('#productSearch').focus();
             } else {
+                if (printWin && !printWin.closed) printWin.close();
                 alert('Sale Error: ' + res.message);
                 $('#btnCheckout').prop('disabled', false).html('<i class="bi bi-printer-fill me-1"></i> Complete & Print');
             }
         },
         error: function(err) {
+            if (printWin && !printWin.closed) printWin.close();
             alert('Server error processing sale.');
             $('#btnCheckout').prop('disabled', false).html('<i class="bi bi-printer-fill me-1"></i> Complete & Print');
         }
