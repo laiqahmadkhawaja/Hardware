@@ -89,8 +89,8 @@ include __DIR__ . '/../../includes/header.php';
                     <input type="text" name="address" class="form-control" placeholder="Mill or distributor office address">
                 </div>
                 <div class="col-12">
-                    <label class="form-label small fw-bold">Opening Payable Balance (PKR)</label>
-                    <input type="number" step="0.01" name="opening_balance" class="form-control" value="0.00">
+                    <label class="form-label small fw-bold">Opening Payable Balance (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="opening_balance" class="form-control" value="0.00">
                 </div>
             </div>
 

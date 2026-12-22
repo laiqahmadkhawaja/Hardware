@@ -18,10 +18,17 @@ $current_self = $_SERVER['PHP_SELF'] ?? '';
             </a>
         </li>
 
-        <li class="<?= strpos($current_uri, '/modules/sales') !== false ? 'active' : '' ?>">
+        <li class="<?= strpos($current_uri, '/modules/sales/index.php') !== false || strpos($current_uri, '/modules/sales/view.php') !== false || strpos($current_uri, '/modules/sales/edit.php') !== false ? 'active' : '' ?>">
             <a href="<?= BASE_URL ?>/modules/sales/index.php">
                 <i class="bi bi-receipt"></i>
                 <span><?= __('sales_list') ?></span>
+            </a>
+        </li>
+
+        <li class="<?= strpos($current_uri, '/modules/sales/return') !== false ? 'active' : '' ?>">
+            <a href="<?= BASE_URL ?>/modules/sales/returns.php">
+                <i class="bi bi-arrow-return-left"></i>
+                <span>Sales Returns (واپسی)</span>
             </a>
         </li>
 
@@ -36,6 +43,13 @@ $current_self = $_SERVER['PHP_SELF'] ?? '';
             <a href="<?= BASE_URL ?>/modules/products/index.php">
                 <i class="bi bi-box-seam"></i>
                 <span><?= __('products') ?></span>
+            </a>
+        </li>
+
+        <li class="<?= strpos($current_uri, '/modules/units') !== false ? 'active' : '' ?>">
+            <a href="<?= BASE_URL ?>/modules/units/index.php">
+                <i class="bi bi-rulers"></i>
+                <span>Units (یونٹس)</span>
             </a>
         </li>
 

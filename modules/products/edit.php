@@ -37,6 +37,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt_up->bind_param("ssssiiidddddsi", $code, $barcode, $name, $name_ur, $category_id, $brand_id, $base_unit_id, $cost_price, $retail_price, $wholesale_price, $contractor_price, $alert_quantity, $rack_location, $id);
 
     if ($stmt_up->execute()) {
+        // Save alternate product_units if submitted
+        $conn->query("DELETE FROM product_units WHERE product_id = $id");
+        if (!empty($_POST['alt_unit_id']) && is_array($_POST['alt_unit_id'])) {
+            $pu_stmt = $conn->prepare("INSERT INTO product_units (product_id, unit_id, conversion_factor, unit_price) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE conversion_factor = VALUES(conversion_factor), unit_price = VALUES(unit_price)");
+            foreach ($_POST['alt_unit_id'] as $idx => $u_id) {
+                $u_id = (int)$u_id;
+                $factor = (float)($_POST['alt_conversion'][$idx] ?? 1);
+                $u_price = isset($_POST['alt_unit_price'][$idx]) && $_POST['alt_unit_price'][$idx] !== '' ? (float)$_POST['alt_unit_price'][$idx] : null;
+                if ($u_id > 0 && $u_id !== $base_unit_id && $factor > 0) {
+                    $pu_stmt->bind_param("iidd", $id, $u_id, $factor, $u_price);
+                    $pu_stmt->execute();
+                }
+            }
+        }
         log_audit($conn, 'UPDATE_PRODUCT', $code, "Updated product $name");
         set_flash('success', 'Product updated successfully.');
         header("Location: " . BASE_URL . "/modules/products/index.php");
@@ -49,6 +63,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $categories = $conn->query("SELECT * FROM categories ORDER BY name ASC");
 $brands = $conn->query("SELECT * FROM brands ORDER BY name ASC");
 $units = $conn->query("SELECT * FROM units ORDER BY name ASC");
+$all_units_arr = [];
+while ($ur = $units->fetch_assoc()) {
+    $all_units_arr[] = $ur;
+}
+$product_units_res = $conn->query("SELECT pu.*, u.name as unit_name, u.code as unit_code FROM product_units pu JOIN units u ON pu.unit_id = u.id WHERE pu.product_id = $id ORDER BY pu.id ASC");
+$product_units = [];
+if ($product_units_res) {
+    while ($pur = $product_units_res->fetch_assoc()) {
+        $product_units[] = $pur;
+    }
+}
 
 $page_title = 'Edit Product';
 include __DIR__ . '/../../includes/header.php';
@@ -88,11 +113,11 @@ include __DIR__ . '/../../includes/header.php';
                         </button>
                     </div>
                     <select name="base_unit_id" id="base_unit_id" class="form-select" required>
-                        <?php while ($u = $units->fetch_assoc()): ?>
+                        <?php foreach ($all_units_arr as $u): ?>
                             <option value="<?= $u['id'] ?>" <?= $prod['base_unit_id'] == $u['id'] ? 'selected' : '' ?>>
                                 <?= clean_input($u['name']) ?> (<?= clean_input($u['name_ur']) ?>)
                             </option>
-                        <?php endwhile; ?>
+                        <?php endforeach; ?>
                     </select>
                 </div>
 
@@ -138,31 +163,104 @@ include __DIR__ . '/../../includes/header.php';
                 <h6 class="fw-bold text-primary mb-2"><i class="bi bi-tag-fill me-1"></i> Pricing & Inventory Rules</h6>
 
                 <div class="col-12 col-md-3">
-                    <label class="form-label small fw-bold">Purchase Cost Price (PKR)</label>
-                    <input type="number" step="0.01" name="cost_price" class="form-control" value="<?= $prod['cost_price'] ?>" required>
+                    <label class="form-label small fw-bold">Purchase Cost Price (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="cost_price" class="form-control" value="<?= $prod['cost_price'] ?>" required>
                 </div>
                 <div class="col-12 col-md-3">
-                    <label class="form-label small fw-bold">Retail Price (PKR)</label>
-                    <input type="number" step="0.01" name="retail_price" class="form-control" value="<?= $prod['retail_price'] ?>" required>
+                    <label class="form-label small fw-bold">Retail Price (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="retail_price" class="form-control" value="<?= $prod['retail_price'] ?>" required>
                 </div>
                 <div class="col-12 col-md-3">
-                    <label class="form-label small fw-bold">Wholesale Price (PKR)</label>
-                    <input type="number" step="0.01" name="wholesale_price" class="form-control" value="<?= $prod['wholesale_price'] ?>">
+                    <label class="form-label small fw-bold">Wholesale Price (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="wholesale_price" class="form-control" value="<?= $prod['wholesale_price'] ?>">
                 </div>
                 <div class="col-12 col-md-3">
-                    <label class="form-label small fw-bold">Contractor Price (PKR)</label>
-                    <input type="number" step="0.01" name="contractor_price" class="form-control" value="<?= $prod['contractor_price'] ?>">
+                    <label class="form-label small fw-bold">Contractor Price (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="contractor_price" class="form-control" value="<?= $prod['contractor_price'] ?>">
                 </div>
 
                 <div class="col-12 col-md-6">
                     <label class="form-label small fw-bold">Low Stock Alert Level</label>
-                    <input type="number" step="0.01" name="alert_quantity" class="form-control" value="<?= $prod['alert_quantity'] ?>">
+                    <input type="number" step="0.5" name="alert_quantity" class="form-control" value="<?= $prod['alert_quantity'] ?>">
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="form-label small fw-bold">Rack / Yard Location</label>
                     <input type="text" name="rack_location" class="form-control" value="<?= clean_input($prod['rack_location']) ?>">
                 </div>
+
+                <!-- Alternate Selling / Purchase Units -->
+                <div class="col-12 mt-3">
+                    <div class="border rounded p-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <h6 class="fw-bold mb-0"><i class="bi bi-rulers me-1 text-primary"></i> Additional Selling Units (متبادل یونٹس)</h6>
+                                <small class="text-muted">Optional: sell in Dozen, Packet, Box, Meter, etc. (1 Alternate Unit = X Base Units)</small>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addAltUnitRow()">
+                                <i class="bi bi-plus-lg me-1"></i> Add Unit Conversion
+                            </button>
+                        </div>
+                        <div id="altUnitsContainer">
+                            <?php foreach ($product_units as $pu): ?>
+                                <div class="row g-2 align-items-center mb-2 alt-unit-row">
+                                    <div class="col-md-4">
+                                        <select name="alt_unit_id[]" class="form-select form-select-sm">
+                                            <?php foreach ($all_units_arr as $u): ?>
+                                                <option value="<?= $u['id'] ?>" <?= $pu['unit_id'] == $u['id'] ? 'selected' : '' ?>><?= clean_input($u['name']) ?> (<?= clean_input($u['code']) ?>)</option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text">=</span>
+                                            <input type="number" step="0.5" min="0.0001" name="alt_conversion[]" class="form-control" value="<?= (float)$pu['conversion_factor'] ?>" placeholder="Base Qty" required>
+                                            <span class="input-group-text">Base</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text"><?= CURRENCY ?></span>
+                                            <input type="number" step="0.5" name="alt_unit_price[]" class="form-control" value="<?= $pu['unit_price'] !== null ? (float)$pu['unit_price'] : '' ?>" placeholder="Auto (Base × Factor)">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-1 text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('.alt-unit-row').remove()"><i class="bi bi-trash"></i></button>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <script>
+            function addAltUnitRow() {
+                const options = `<?php foreach ($all_units_arr as $u): ?><option value="<?= $u['id'] ?>"><?= clean_input($u['name']) ?> (<?= clean_input($u['code']) ?>)</option><?php endforeach; ?>`;
+                const row = document.createElement('div');
+                row.className = 'row g-2 align-items-center mb-2 alt-unit-row';
+                row.innerHTML = `
+                    <div class="col-md-4">
+                        <select name="alt_unit_id[]" class="form-select form-select-sm">${options}</select>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">=</span>
+                            <input type="number" step="0.5" min="0.0001" name="alt_conversion[]" class="form-control" value="12" placeholder="Base Qty" required>
+                            <span class="input-group-text">Base</span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text"><?= CURRENCY ?></span>
+                            <input type="number" step="0.5" name="alt_unit_price[]" class="form-control" placeholder="Auto (Base × Factor)">
+                        </div>
+                    </div>
+                    <div class="col-md-1 text-end">
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('.alt-unit-row').remove()"><i class="bi bi-trash"></i></button>
+                    </div>`;
+                document.getElementById('altUnitsContainer').appendChild(row);
+            }
+            </script>
 
             <div class="mt-4 pt-3 border-top text-end">
                 <button type="submit" class="btn btn-primary px-4 fw-semibold">

@@ -18,6 +18,14 @@ $active_dict = ($current_lang === 'ur') ? require __DIR__ . '/../languages/ur.ph
 if (!function_exists('__')) {
     function __($key, $default = '') {
         global $active_dict, $en_dict;
+        if ($key === 'app_name') {
+            if (is_rtl() && defined('APP_NAME_UR') && APP_NAME_UR !== '') {
+                return APP_NAME_UR;
+            }
+            if (!is_rtl() && defined('APP_NAME') && APP_NAME !== '') {
+                return APP_NAME;
+            }
+        }
         if (isset($active_dict[$key])) {
             return $active_dict[$key];
         }

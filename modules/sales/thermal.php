@@ -367,41 +367,41 @@ $banks = $conn->query("SELECT * FROM financial_accounts WHERE show_on_invoice = 
     </div>
     <div class="total-row">
         <span>Subtotal:</span>
-        <span>PKR <?= number_format($sale['subtotal'], 2) ?></span>
+        <span><?= CURRENCY ?> <?= number_format($sale['subtotal'], 2) ?></span>
     </div>
 
     <?php if ($sale['discount_amount'] > 0): ?>
         <div class="total-row">
             <span>Discount:</span>
-            <span>- PKR <?= number_format($sale['discount_amount'], 2) ?></span>
+            <span>- <?= CURRENCY ?> <?= number_format($sale['discount_amount'], 2) ?></span>
         </div>
     <?php endif; ?>
 
     <div class="total-row grand-total">
         <span>NET PAYABLE:</span>
-        <span>PKR <?= number_format($sale['grand_total'], 2) ?></span>
+        <span><?= CURRENCY ?> <?= number_format($sale['grand_total'], 2) ?></span>
     </div>
 
     <div class="total-row">
         <span>Paid (<?= strtoupper($sale['payment_method'] ?? 'CASH') ?>):</span>
-        <span>PKR <?= number_format($sale['paid_amount'], 2) ?></span>
+        <span><?= CURRENCY ?> <?= number_format($sale['paid_amount'], 2) ?></span>
     </div>
 
     <?php if ($sale['due_amount'] > 0): ?>
         <div class="total-row">
             <span>Current Balance Due:</span>
-            <span>PKR <?= number_format($sale['due_amount'], 2) ?></span>
+            <span><?= CURRENCY ?> <?= number_format($sale['due_amount'], 2) ?></span>
         </div>
         <div class="total-row" style="font-size: <?= $paper_size === 58 ? '9.5px' : '11px' ?>;">
             <span>Total Khata Balance:</span>
-            <span>PKR <?= number_format($sale['customer_balance'], 2) ?></span>
+            <span><?= CURRENCY ?> <?= number_format($sale['customer_balance'], 2) ?></span>
         </div>
     <?php else: ?>
         <?php $change = max(0, $sale['paid_amount'] - $sale['grand_total']); ?>
         <?php if ($change > 0): ?>
             <div class="total-row">
                 <span>Change Returned:</span>
-                <span>PKR <?= number_format($change, 2) ?></span>
+                <span><?= CURRENCY ?> <?= number_format($change, 2) ?></span>
             </div>
         <?php endif; ?>
     <?php endif; ?>

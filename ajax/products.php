@@ -80,18 +80,39 @@ if ($action === 'search' || $action === 'get_all') {
     $res = $stmt->get_result();
     
     $products = [];
+    $prod_ids = [];
     while ($row = $res->fetch_assoc()) {
-        $products[] = $row;
+        $row['alt_units'] = [];
+        $products[$row['id']] = $row;
+        $prod_ids[] = (int)$row['id'];
     }
 
-    json_response(true, 'Found products', $products);
+    if (!empty($prod_ids)) {
+        $ids_str = implode(',', $prod_ids);
+        $pu_res = $conn->query("SELECT pu.product_id, pu.unit_id, pu.conversion_factor, pu.unit_price, u.name as unit_name, u.code as unit_code, u.step_value
+                                FROM product_units pu
+                                JOIN units u ON pu.unit_id = u.id
+                                WHERE pu.product_id IN ($ids_str)");
+        if ($pu_res) {
+            while ($pur = $pu_res->fetch_assoc()) {
+                $pid = (int)$pur['product_id'];
+                if (isset($products[$pid])) {
+                    $products[$pid]['alt_units'][] = $pur;
+                }
+            }
+        }
+    }
+
+    json_response(true, 'Found products', array_values($products));
 }
 
 if ($action === 'quick_add_unit') {
     $name = clean_input($_POST['name'] ?? '');
     $name_ur = clean_input($_POST['name_ur'] ?? '');
-    $code = clean_input($_POST['code'] ?? '');
-    $allow_decimal = (int)($_POST['allow_decimal'] ?? 0);
+    $code = strtolower(clean_input($_POST['code'] ?? ''));
+    $allow_decimal = (int)($_POST['allow_decimal'] ?? 1);
+    $step_value = (float)($_POST['step_value'] ?? 0.5);
+    if ($step_value <= 0) $step_value = 0.5;
 
     if (empty($name)) {
         json_response(false, 'Unit name is required.');
@@ -100,11 +121,11 @@ if ($action === 'quick_add_unit') {
         $name_ur = $name;
     }
     if (empty($code)) {
-        $code = strtolower(substr($name, 0, 4));
+        $code = strtolower(substr(preg_replace('/[^a-zA-Z0-9]/', '', $name), 0, 5));
     }
 
-    $stmt = $conn->prepare("INSERT INTO units (name, name_ur, code, allow_decimal) VALUES (?, ?, ?, ?)");
-    $stmt->bind_param("sssi", $name, $name_ur, $code, $allow_decimal);
+    $stmt = $conn->prepare("INSERT INTO units (name, name_ur, code, allow_decimal, step_value) VALUES (?, ?, ?, ?, ?)");
+    $stmt->bind_param("sssid", $name, $name_ur, $code, $allow_decimal, $step_value);
     if ($stmt->execute()) {
         json_response(true, 'Unit added successfully', [
             'id' => $conn->insert_id,

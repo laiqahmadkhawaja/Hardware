@@ -42,10 +42,18 @@ include __DIR__ . '/../../includes/header.php';
         <h4 class="fw-bold mb-0">Sales Invoice: <?= clean_input($sale['invoice_no']) ?></h4>
         <small class="text-muted">Dated: <?= date('d M Y, h:i A', strtotime($sale['created_at'])) ?></small>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
         <a href="<?= BASE_URL ?>/modules/sales/index.php" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-arrow-left me-1"></i> Back to Sales
         </a>
+        <a href="<?= BASE_URL ?>/modules/sales/return.php?id=<?= $sale['id'] ?>" class="btn btn-outline-warning btn-sm">
+            <i class="bi bi-arrow-return-left me-1"></i> Return Items
+        </a>
+        <?php if (can_edit_records()): ?>
+            <a href="<?= BASE_URL ?>/modules/sales/edit.php?id=<?= $sale['id'] ?>" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-pencil me-1"></i> Edit Invoice
+            </a>
+        <?php endif; ?>
         <a href="<?= BASE_URL ?>/pos.php" class="btn btn-primary btn-sm">
             <i class="bi bi-cart-plus me-1"></i> New POS Sale
         </a>
@@ -110,7 +118,7 @@ include __DIR__ . '/../../includes/header.php';
                             <th style="width: 5%;">#</th>
                             <th style="width: 45%;">Item Description</th>
                             <th class="text-center" style="width: 15%;">Quantity</th>
-                            <th class="text-end" style="width: 15%;">Price (PKR)</th>
+                            <th class="text-end" style="width: 15%;">Price (<?= CURRENCY ?>)</th>
                             <th class="text-end" style="width: 20%;">Total</th>
                         </tr>
                     </thead>
@@ -170,26 +178,26 @@ include __DIR__ . '/../../includes/header.php';
                 <div class="col-5">
                     <div class="d-flex justify-content-between py-1 border-bottom">
                         <span class="text-muted">Subtotal:</span>
-                        <span class="fw-semibold">PKR <?= number_format($sale['subtotal'], 2) ?></span>
+                        <span class="fw-semibold"><?= CURRENCY ?> <?= number_format($sale['subtotal'], 2) ?></span>
                     </div>
                     <?php if ($sale['discount_amount'] > 0): ?>
                         <div class="d-flex justify-content-between py-1 border-bottom text-danger">
                             <span>Discount:</span>
-                            <span>- PKR <?= number_format($sale['discount_amount'], 2) ?></span>
+                            <span>- <?= CURRENCY ?> <?= number_format($sale['discount_amount'], 2) ?></span>
                         </div>
                     <?php endif; ?>
                     <div class="d-flex justify-content-between py-2 border-bottom">
                         <span class="fw-bold fs-6">Grand Total:</span>
-                        <span class="fw-bold fs-6 text-primary">PKR <?= number_format($sale['grand_total'], 2) ?></span>
+                        <span class="fw-bold fs-6 text-primary"><?= CURRENCY ?> <?= number_format($sale['grand_total'], 2) ?></span>
                     </div>
                     <div class="d-flex justify-content-between py-1 border-bottom text-success">
                         <span>Paid Amount:</span>
-                        <span class="fw-bold">PKR <?= number_format($sale['paid_amount'], 2) ?></span>
+                        <span class="fw-bold"><?= CURRENCY ?> <?= number_format($sale['paid_amount'], 2) ?></span>
                     </div>
                     <?php if ($sale['due_amount'] > 0): ?>
                         <div class="d-flex justify-content-between py-1 text-danger">
                             <span class="fw-bold">Remaining Due:</span>
-                            <span class="fw-bold">PKR <?= number_format($sale['due_amount'], 2) ?></span>
+                            <span class="fw-bold"><?= CURRENCY ?> <?= number_format($sale['due_amount'], 2) ?></span>
                         </div>
                     <?php endif; ?>
                 </div>

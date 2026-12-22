@@ -15,8 +15,8 @@ function check_auth() {
         exit;
     }
 
-    // Refresh user session data from DB if not fully populated or expired
-    if ((!isset($_SESSION['permissions']) || !isset($_SESSION['full_name'])) && isset($_SESSION['user_id'])) {
+    // Refresh user session permissions from DB so role updates take effect immediately
+    if (isset($_SESSION['user_id'])) {
         $uid = (int)$_SESSION['user_id'];
         $q = $conn->query("SELECT u.*, r.name as role_slug, r.display_name as role_name, r.permissions 
                            FROM users u 
@@ -58,4 +58,17 @@ function require_permission($permission) {
         header("HTTP/1.1 403 Forbidden");
         die("<h3>403 Access Denied: You do not have permission to view this module.</h3>");
     }
+}
+
+function is_admin() {
+    return (isset($_SESSION['role_slug']) && $_SESSION['role_slug'] === 'admin')
+        || (isset($_SESSION['permissions']) && $_SESSION['permissions'] === 'all');
+}
+
+function can_edit_records() {
+    return is_admin() || has_permission('edit_records');
+}
+
+function can_delete_records() {
+    return is_admin() || has_permission('delete_records');
 }

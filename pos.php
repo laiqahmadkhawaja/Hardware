@@ -31,9 +31,37 @@ $products_query = "SELECT p.id, p.code, p.barcode, p.name, p.name_ur, p.cost_pri
             ORDER BY p.name ASC";
 $products_list = $conn->query($products_query);
 $all_products = [];
+$prod_ids = [];
 if ($products_list) {
     while ($pr = $products_list->fetch_assoc()) {
-        $all_products[] = $pr;
+        $pr['alt_units'] = [];
+        $all_products[$pr['id']] = $pr;
+        $prod_ids[] = (int)$pr['id'];
+    }
+}
+
+if (!empty($prod_ids)) {
+    $ids_str = implode(',', $prod_ids);
+    $pu_res = $conn->query("SELECT pu.product_id, pu.unit_id, pu.conversion_factor, pu.unit_price, u.name as unit_name, u.code as unit_code, u.step_value
+                            FROM product_units pu
+                            JOIN units u ON pu.unit_id = u.id
+                            WHERE pu.product_id IN ($ids_str)");
+    if ($pu_res) {
+        while ($pur = $pu_res->fetch_assoc()) {
+            $pid = (int)$pur['product_id'];
+            if (isset($all_products[$pid])) {
+                $all_products[$pid]['alt_units'][] = $pur;
+            }
+        }
+    }
+}
+$all_products = array_values($all_products);
+
+$units_res = $conn->query("SELECT id, name, name_ur, code, allow_decimal, step_value FROM units ORDER BY name ASC");
+$all_units = [];
+if ($units_res) {
+    while ($ur = $units_res->fetch_assoc()) {
+        $all_units[] = $ur;
     }
 }
 
@@ -44,7 +72,7 @@ include __DIR__ . '/includes/header.php';
 <div class="pos-container">
     <div class="row g-3 h-100">
         <!-- Left Column: Search Bar & Product Catalog Grid -->
-        <div class="col-12 col-xl-7 col-lg-7 d-flex flex-column">
+        <div class="col-12 col-xl-6 col-lg-6 d-flex flex-column">
             <!-- Search & Barcode input -->
             <div class="card card-custom mb-3 p-3 position-relative">
                 <div class="input-group">
@@ -113,7 +141,7 @@ include __DIR__ . '/includes/header.php';
                                               data-retail="<?= $p['retail_price'] ?>" 
                                               data-wholesale="<?= $p['wholesale_price'] ?: $p['retail_price'] ?>" 
                                               data-contractor="<?= $p['contractor_price'] ?: $p['retail_price'] ?>">
-                                            PKR <?= number_format($p['retail_price'], 2) ?>
+                                            <?= CURRENCY ?> <?= number_format($p['retail_price'], 2) ?>
                                         </span>
                                         <span class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill fw-semibold" style="font-size: 0.75rem;">
                                             <i class="bi bi-plus-lg"></i> Add
@@ -132,27 +160,36 @@ include __DIR__ . '/includes/header.php';
         </div>
 
         <!-- Right Column: Current Invoice Cart & Customer Payment -->
-        <div class="col-12 col-xl-5 col-lg-5 d-flex flex-column">
+        <div class="col-12 col-xl-6 col-lg-6 d-flex flex-column">
             <!-- Cart Table Card -->
-            <div class="card card-custom mb-3 d-flex flex-column" style="min-height: 250px; max-height: 42vh;">
-                <div class="card-header d-flex justify-content-between align-items-center py-2 px-3">
+            <div class="card card-custom mb-3 d-flex flex-column" id="cartCard" style="min-height: 320px; max-height: 54vh;">
+                <div class="card-header d-flex justify-content-between align-items-center py-2 px-3 flex-wrap gap-1">
                     <span class="fw-bold"><i class="bi bi-cart3 me-1 text-primary"></i> Current Invoice (<span id="cartItemCount">0</span>)</span>
-                    <button class="btn btn-sm btn-outline-danger py-0 px-2" id="btnClearCart"><i class="bi bi-trash me-1"></i> Clear Cart</button>
+                    <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-bs-toggle="modal" data-bs-target="#modalPosQuickUnit" title="Create New Custom Unit">
+                            <i class="bi bi-rulers me-1"></i> + Unit
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-bs-toggle="offcanvas" data-bs-target="#offcanvasCart" title="Open Wide Side Cart Panel">
+                            <i class="bi bi-layout-sidebar-reverse me-1"></i> Wide Cart
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger py-0 px-2" id="btnClearCart"><i class="bi bi-trash me-1"></i> Clear</button>
+                    </div>
                 </div>
                 <div class="table-responsive flex-grow-1 p-0" style="overflow-y: auto;">
                     <table class="table table-hover align-middle mb-0" id="cartTable">
                         <thead class="table-light sticky-top">
                             <tr>
                                 <th>Item</th>
+                                <th style="width: 90px;" class="text-center">Qty</th>
+                                <th style="width: 105px;">Unit</th>
                                 <th style="width: 95px;" class="text-end">Price</th>
-                                <th style="width: 110px;" class="text-center">Qty</th>
                                 <th style="width: 90px;" class="text-end">Total</th>
-                                <th style="width: 35px;"></th>
+                                <th style="width: 32px;"></th>
                             </tr>
                         </thead>
                         <tbody id="cartBody">
                             <tr id="emptyCartRow">
-                                <td colspan="5" class="text-center py-4 text-muted">
+                                <td colspan="6" class="text-center py-4 text-muted">
                                     <i class="bi bi-cart-x fs-2 d-block mb-1 text-secondary"></i>
                                     <?= __('empty_cart') ?>
                                 </td>
@@ -180,7 +217,7 @@ include __DIR__ . '/includes/header.php';
                     </select>
                     <div class="small mt-1 text-muted d-flex justify-content-between align-items-center">
                         <span id="customerTypeBadge">Current Khata Due:</span>
-                        <span id="customerBalanceBadge" class="fw-bold text-danger">PKR 0.00</span>
+                        <span id="customerBalanceBadge" class="fw-bold text-danger"><?= CURRENCY ?> 0.00</span>
                     </div>
                 </div>
 
@@ -198,16 +235,16 @@ include __DIR__ . '/includes/header.php';
                 <div class="bg-light p-3 rounded mb-3">
                     <div class="d-flex justify-content-between mb-2">
                         <span class="text-muted">Subtotal:</span>
-                        <span class="fw-bold fs-6" id="lblSubtotal">PKR 0.00</span>
+                        <span class="fw-bold fs-6" id="lblSubtotal"><?= CURRENCY ?> 0.00</span>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="text-muted">Discount (PKR):</span>
+                        <span class="text-muted">Discount (<?= CURRENCY ?>):</span>
                         <input type="number" id="txtDiscount" class="form-control form-control-sm text-end" style="width: 110px;" value="0" min="0">
                     </div>
                     <hr class="my-2">
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="fw-bold fs-5">Grand Total:</span>
-                        <span class="fw-bold fs-4 text-primary" id="lblGrandTotal">PKR 0.00</span>
+                        <span class="fw-bold fs-4 text-primary" id="lblGrandTotal"><?= CURRENCY ?> 0.00</span>
                     </div>
                 </div>
 
@@ -235,7 +272,7 @@ include __DIR__ . '/includes/header.php';
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label small fw-bold">Received Amount (PKR)</label>
+                    <label class="form-label small fw-bold">Received Amount (<?= CURRENCY ?>)</label>
                     <div class="input-group">
                         <input type="number" id="txtPaidAmount" class="form-control form-control-lg fw-bold text-success" value="0" min="0">
                         <button class="btn btn-outline-secondary" type="button" id="btnExactPaid">Full</button>
@@ -243,8 +280,8 @@ include __DIR__ . '/includes/header.php';
                 </div>
 
                 <div class="d-flex justify-content-between small text-muted mb-3 px-1">
-                    <span id="khataDueRow">Due on Khata: <strong id="lblDueAmount" class="text-danger">PKR 0.00</strong></span>
-                    <span>Change: <strong id="lblChangeAmount" class="text-success">PKR 0.00</strong></span>
+                    <span id="khataDueRow">Due on Khata: <strong id="lblDueAmount" class="text-danger"><?= CURRENCY ?> 0.00</strong></span>
+                    <span>Change: <strong id="lblChangeAmount" class="text-success"><?= CURRENCY ?> 0.00</strong></span>
                 </div>
 
                 <!-- Print Format & Checkout Button -->
@@ -270,6 +307,7 @@ include __DIR__ . '/includes/header.php';
 <script>
 let cart = [];
 const catalogProducts = <?= json_encode($all_products) ?>;
+let allUnits = <?= json_encode($all_units) ?>;
 
 function addProductFromCard(idx) {
     if (catalogProducts[idx]) {
@@ -334,7 +372,7 @@ function updateCustomerInfo() {
         }
     } else {
         $('#customerTypeBadge').text('Current Khata Due:');
-        $('#customerBalanceBadge').text('PKR ' + bal.toFixed(2));
+        $('#customerBalanceBadge').text('<?= CURRENCY ?> ' + bal.toFixed(2));
         $('#khataDueRow').removeClass('d-none');
     }
     recalculateTotals();
@@ -379,7 +417,7 @@ $('#productSearch').on('input', function() {
                                     <small class="text-muted font-monospace">${p.code}${brandName}${catName} | Stock: ${stockQty} ${p.unit_name}</small>
                                 </div>
                                 <div class="text-end">
-                                    <span class="badge bg-primary fs-6">PKR ${price.toFixed(2)}</span>
+                                    <span class="badge bg-primary fs-6"><?= CURRENCY ?> ${price.toFixed(2)}</span>
                                 </div>
                             </div>
                         `;
@@ -434,7 +472,7 @@ $('#priceTier').on('change', function() {
     const tier = $(this).val();
     $('.card-item-price').each(function() {
         const price = parseFloat($(this).data(tier) || $(this).data('retail') || 0);
-        $(this).text('PKR ' + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        $(this).text('<?= CURRENCY ?> ' + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     });
     cart.forEach(item => {
         const p = catalogProducts.find(x => parseInt(x.id) === item.product_id);
@@ -447,77 +485,195 @@ $('#priceTier').on('change', function() {
     renderCart();
 });
 
-// Add to Cart
+// Add to Cart & auto-focus Quantity field
 function addToCart(product) {
-    const existing = cart.find(i => i.product_id === parseInt(product.id));
     const tier = $('#priceTier').val();
-    let unitPrice = parseFloat(product.retail_price);
-    if (tier === 'wholesale') unitPrice = parseFloat(product.wholesale_price || product.retail_price);
-    if (tier === 'contractor') unitPrice = parseFloat(product.contractor_price || product.retail_price);
+    let basePrice = parseFloat(product.retail_price);
+    if (tier === 'wholesale') basePrice = parseFloat(product.wholesale_price || product.retail_price);
+    if (tier === 'contractor') basePrice = parseFloat(product.contractor_price || product.retail_price);
 
-    if (existing) {
-        existing.qty += 1;
+    let targetIdx = cart.findIndex(i => i.product_id === parseInt(product.id) && parseInt(i.unit_id) === parseInt(product.unit_id));
+
+    if (targetIdx !== -1) {
+        cart[targetIdx].qty += 1;
     } else {
         cart.push({
             product_id: parseInt(product.id),
             name: product.name,
             code: product.code,
-            price: unitPrice,
-            qty: 1,
+            base_unit_id: parseInt(product.unit_id),
+            base_unit_name: product.unit_name,
+            unit_id: parseInt(product.unit_id),
             unit_name: product.unit_name,
-            max_stock: parseFloat(product.stock_qty)
+            conversion_factor: 1,
+            base_price: basePrice,
+            price: basePrice,
+            qty: 1,
+            max_stock: parseFloat(product.stock_qty),
+            alt_units: product.alt_units || []
         });
+        targetIdx = cart.length - 1;
     }
 
     $('#productSearch').val('');
     $('#searchResults').addClass('d-none');
     applyGridFilters();
-    renderCart();
+    renderCart(targetIdx, 'qty');
 }
 
-function renderCart() {
+function buildUnitOptions(item) {
+    let opts = `<option value="${item.base_unit_id}" data-factor="1" ${parseInt(item.unit_id) === parseInt(item.base_unit_id) ? 'selected' : ''}>${item.base_unit_name} (Base)</option>`;
+    const addedIds = new Set([parseInt(item.base_unit_id)]);
+
+    if (Array.isArray(item.alt_units)) {
+        item.alt_units.forEach(au => {
+            const uid = parseInt(au.unit_id);
+            addedIds.add(uid);
+            const sel = parseInt(item.unit_id) === uid ? 'selected' : '';
+            const priceAttr = au.unit_price !== null ? `data-unit-price="${au.unit_price}"` : '';
+            opts += `<option value="${uid}" data-factor="${au.conversion_factor}" ${priceAttr} ${sel}>${au.unit_name} (×${parseFloat(au.conversion_factor)})</option>`;
+        });
+    }
+
+    allUnits.forEach(u => {
+        const uid = parseInt(u.id);
+        if (!addedIds.has(uid)) {
+            const sel = parseInt(item.unit_id) === uid ? 'selected' : '';
+            opts += `<option value="${uid}" data-factor="1" ${sel}>${u.name} (${u.code})</option>`;
+        }
+    });
+
+    return opts;
+}
+
+function renderCart(focusIdx = null, focusField = null) {
     $('#cartItemCount').text(cart.length);
     if (cart.length === 0) {
-        $('#cartBody').html(`
+        const emptyHtml = `
             <tr id="emptyCartRow">
-                <td colspan="5" class="text-center py-4 text-muted">
+                <td colspan="6" class="text-center py-4 text-muted">
                     <i class="bi bi-cart-x fs-2 d-block mb-1 text-secondary"></i>
                     <?= __('empty_cart') ?>
                 </td>
             </tr>
-        `);
+        `;
+        $('#cartBody').html(emptyHtml);
+        $('#wideCartBody').html(emptyHtml);
         recalculateTotals();
         return;
     }
 
     let rows = '';
+    let wideRows = '';
+    const stepVal = window.APP_QTY_STEP || 0.5;
+
     cart.forEach((item, idx) => {
         const lineTotal = item.qty * item.price;
+        const unitOpts = buildUnitOptions(item);
+
         rows += `
             <tr>
                 <td>
                     <div class="fw-semibold lh-sm">${item.name}</div>
                     <small class="text-muted font-monospace">${item.code}</small>
                 </td>
+                <td style="width: 90px;">
+                    <input type="number" id="cartQty_${idx}" step="${stepVal}" min="0.1" max="${item.max_stock / (item.conversion_factor || 1)}" class="form-control form-control-sm text-center fw-bold px-1" value="${item.qty}" onchange="updateQty(${idx}, this.value)" onkeydown="handleCartKey(event, ${idx}, 'qty')">
+                </td>
+                <td style="width: 105px;">
+                    <select id="cartUnit_${idx}" class="form-select form-select-sm px-1" onchange="updateUnit(${idx}, this)" onkeydown="handleCartKey(event, ${idx}, 'unit')">
+                        ${unitOpts}
+                    </select>
+                </td>
                 <td style="width: 95px;">
-                    <input type="number" step="0.01" class="form-control form-control-sm text-end" value="${item.price}" onchange="updatePrice(${idx}, this.value)">
+                    <input type="number" id="cartPrice_${idx}" step="${stepVal}" min="0" class="form-control form-control-sm text-end px-1" value="${item.price}" onchange="updatePrice(${idx}, this.value)" onkeydown="handleCartKey(event, ${idx}, 'price')">
                 </td>
-                <td style="width: 110px;">
-                    <div class="input-group input-group-sm">
-                        <input type="number" step="0.01" min="0.01" max="${item.max_stock}" class="form-control text-center px-1" value="${item.qty}" onchange="updateQty(${idx}, this.value)">
-                        <span class="input-group-text px-1 small">${item.unit_name}</span>
-                    </div>
-                </td>
-                <td class="fw-bold text-end" style="width: 90px;">PKR ${lineTotal.toFixed(2)}</td>
-                <td class="text-center" style="width: 35px;">
+                <td class="fw-bold text-end" style="width: 90px;"><?= CURRENCY ?> ${lineTotal.toFixed(2)}</td>
+                <td class="text-center" style="width: 32px;">
                     <button class="btn btn-sm btn-link text-danger p-0" onclick="removeItem(${idx})" title="Remove"><i class="bi bi-x-circle fs-5"></i></button>
+                </td>
+            </tr>
+        `;
+
+        wideRows += `
+            <tr>
+                <td>
+                    <div class="fw-bold">${item.name}</div>
+                    <small class="text-muted font-monospace">${item.code} | Stock: ${item.max_stock} ${item.base_unit_name}</small>
+                </td>
+                <td style="width: 120px;">
+                    <input type="number" step="${stepVal}" min="0.1" class="form-control text-center fw-bold" value="${item.qty}" onchange="updateQty(${idx}, this.value)">
+                </td>
+                <td style="width: 150px;">
+                    <select class="form-select" onchange="updateUnit(${idx}, this)">
+                        ${unitOpts}
+                    </select>
+                </td>
+                <td style="width: 130px;">
+                    <input type="number" step="${stepVal}" min="0" class="form-control text-end" value="${item.price}" onchange="updatePrice(${idx}, this.value)">
+                </td>
+                <td class="fw-bold text-end" style="width: 120px;"><?= CURRENCY ?> ${lineTotal.toFixed(2)}</td>
+                <td class="text-center" style="width: 45px;">
+                    <button class="btn btn-sm btn-outline-danger" onclick="removeItem(${idx})" title="Remove"><i class="bi bi-trash"></i></button>
                 </td>
             </tr>
         `;
     });
 
     $('#cartBody').html(rows);
+    $('#wideCartBody').html(wideRows);
     recalculateTotals();
+
+    // Auto-focus requested field and select value for instant typing
+    if (focusIdx !== null && focusField) {
+        setTimeout(() => {
+            const prefix = focusField === 'qty' ? '#cartQty_' : (focusField === 'unit' ? '#cartUnit_' : '#cartPrice_');
+            const el = document.querySelector(prefix + focusIdx);
+            if (el) {
+                el.focus();
+                if (typeof el.select === 'function') el.select();
+            }
+        }, 20);
+    }
+}
+
+// Keyboard navigation: Qty (Enter) -> Unit (Enter) -> Price (Enter) -> Search Input
+function handleCartKey(e, idx, field) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        if (field === 'qty') {
+            cart[idx].qty = Math.max(0.01, parseFloat(e.target.value) || 1);
+            renderCart(idx, 'unit');
+        } else if (field === 'unit') {
+            const pEl = document.getElementById('cartPrice_' + idx);
+            if (pEl) {
+                pEl.focus();
+                pEl.select();
+            }
+        } else if (field === 'price') {
+            cart[idx].price = Math.max(0, parseFloat(e.target.value) || 0);
+            renderCart();
+            $('#productSearch').focus();
+        }
+    }
+}
+
+function updateUnit(idx, selectEl) {
+    const opt = selectEl.options[selectEl.selectedIndex];
+    const unitId = parseInt(selectEl.value);
+    const factor = parseFloat(opt.getAttribute('data-factor')) || 1;
+    const customPrice = opt.getAttribute('data-unit-price');
+
+    cart[idx].unit_id = unitId;
+    cart[idx].unit_name = opt.text.split(' (')[0];
+    cart[idx].conversion_factor = factor;
+
+    if (customPrice !== null && customPrice !== '') {
+        cart[idx].price = parseFloat(customPrice);
+    } else {
+        cart[idx].price = parseFloat((cart[idx].base_price * factor).toFixed(2));
+    }
+    renderCart(idx, 'price');
 }
 
 function updateQty(idx, val) {
@@ -547,9 +703,10 @@ function recalculateTotals() {
     const discount = parseFloat($('#txtDiscount').val()) || 0;
     const grandTotal = Math.max(0, subtotal - discount);
 
-    $('#lblSubtotal').text('PKR ' + subtotal.toFixed(2));
-    $('#lblGrandTotal').text('PKR ' + grandTotal.toFixed(2));
-    $('#mobileGrandTotal').text('PKR ' + grandTotal.toFixed(2));
+    $('#lblSubtotal').text('<?= CURRENCY ?> ' + subtotal.toFixed(2));
+    $('#lblGrandTotal').text('<?= CURRENCY ?> ' + grandTotal.toFixed(2));
+    $('#wideCartGrandTotal').text('<?= CURRENCY ?> ' + grandTotal.toFixed(2));
+    $('#mobileGrandTotal').text('<?= CURRENCY ?> ' + grandTotal.toFixed(2));
 
     const opt = $('#customerId option:selected');
     const isWalkin = parseInt(opt.data('is-walkin') || 0) === 1;
@@ -571,14 +728,14 @@ function recalculateTotals() {
             $('#lblDueAmount').html('<span class="text-danger fw-bold"><i class="bi bi-exclamation-triangle me-1"></i> Credit Not Allowed</span>');
             $('#khataDueRow').removeClass('d-none');
         } else {
-            $('#lblDueAmount').text('PKR 0.00');
+            $('#lblDueAmount').text('<?= CURRENCY ?> 0.00');
             $('#khataDueRow').addClass('d-none');
         }
     } else {
-        $('#lblDueAmount').text('PKR ' + due.toFixed(2));
+        $('#lblDueAmount').text('<?= CURRENCY ?> ' + due.toFixed(2));
         $('#khataDueRow').removeClass('d-none');
     }
-    $('#lblChangeAmount').text('PKR ' + change.toFixed(2));
+    $('#lblChangeAmount').text('<?= CURRENCY ?> ' + change.toFixed(2));
 }
 
 $('#txtDiscount, #txtPaidAmount').on('input', recalculateTotals);
@@ -609,7 +766,7 @@ $('#btnCheckout').click(function() {
     const grandTotal = Math.max(0, subtotal - discount);
 
     if (isWalkin && paidAmount < (grandTotal - 0.001)) {
-        alert('Walk-in Customer / Cash Sale cannot be on credit (واک ان گاہک کے لیے ادھار ممکن نہیں ہے۔ براہِ کرم پورا کیش درج کریں).\n\nTotal Payable: PKR ' + grandTotal.toFixed(2) + '\nEntered Amount: PKR ' + paidAmount.toFixed(2));
+        alert('Walk-in Customer / Cash Sale cannot be on credit (واک ان گاہک کے لیے ادھار ممکن نہیں ہے۔ براہِ کرم پورا کیش درج کریں).\n\nTotal Payable: <?= CURRENCY ?> ' + grandTotal.toFixed(2) + '\nEntered Amount: <?= CURRENCY ?> ' + paidAmount.toFixed(2));
         $('#txtPaidAmount').val(grandTotal.toFixed(2)).focus();
         recalculateTotals();
         return;
@@ -885,11 +1042,107 @@ function onBarcodeFailure(error) {
 }
 </script>
 
+<!-- Wide Side Cart Offcanvas Panel -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasCart" style="width: 720px; max-width: 96vw;">
+    <div class="offcanvas-header bg-dark text-white py-2 px-3">
+        <h6 class="offcanvas-title fw-bold mb-0"><i class="bi bi-cart3 me-2 text-warning"></i>Expanded Invoice Cart</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column p-0">
+        <div class="table-responsive flex-grow-1">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light sticky-top">
+                    <tr>
+                        <th>Item</th>
+                        <th style="width: 120px;" class="text-center">Qty</th>
+                        <th style="width: 150px;">Unit</th>
+                        <th style="width: 130px;" class="text-end">Price</th>
+                        <th style="width: 120px;" class="text-end">Total</th>
+                        <th style="width: 45px;"></th>
+                    </tr>
+                </thead>
+                <tbody id="wideCartBody">
+                    <tr><td colspan="6" class="text-center py-4 text-muted"><?= __('empty_cart') ?></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="border-top p-3 bg-light d-flex justify-content-between align-items-center">
+            <div class="fs-5 fw-bold">Grand Total: <span id="wideCartGrandTotal" class="text-primary"><?= CURRENCY ?> 0.00</span></div>
+            <button type="button" class="btn btn-primary fw-bold px-4" data-bs-dismiss="offcanvas">Done / Back to Checkout</button>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Add Custom Unit Modal (Inside POS) -->
+<div class="modal fade" id="modalPosQuickUnit" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fs-6 fw-bold"><i class="bi bi-rulers me-1 text-primary"></i> Create New Unit of Measurement</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Unit Name (English) *</label>
+                    <input type="text" id="posNewUnitName" class="form-control" placeholder="e.g. Dozen, Packet, Centimeter, Roll">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Urdu / Alt Name</label>
+                    <input type="text" id="posNewUnitNameUr" class="form-control text-end" placeholder="درجن، پیکٹ">
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Short Code *</label>
+                        <input type="text" id="posNewUnitCode" class="form-control font-monospace" placeholder="e.g. dz, pkt, cm">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Step Increment</label>
+                        <input type="number" step="0.1" id="posNewUnitStep" class="form-control" value="0.5">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnPosSaveUnit"><i class="bi bi-save me-1"></i> Save Unit</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+$('#btnPosSaveUnit').click(function() {
+    const name = $('#posNewUnitName').val().trim();
+    const nameUr = $('#posNewUnitNameUr').val().trim();
+    const code = $('#posNewUnitCode').val().trim();
+    const step = parseFloat($('#posNewUnitStep').val()) || 0.5;
+    if (!name) { alert('Unit name is required.'); return; }
+
+    $.post('<?= BASE_URL ?>/ajax/products.php', {
+        action: 'quick_add_unit',
+        name: name,
+        name_ur: nameUr,
+        code: code,
+        allow_decimal: 1,
+        step_value: step
+    }, function(res) {
+        if (res.success) {
+            allUnits.push({ id: res.data.id, name: res.data.name, name_ur: res.data.name_ur, code: res.data.code, allow_decimal: 1, step_value: step });
+            bootstrap.Modal.getInstance(document.getElementById('modalPosQuickUnit')).hide();
+            $('#posNewUnitName, #posNewUnitNameUr, #posNewUnitCode').val('');
+            renderCart();
+            alert('Unit "' + res.data.name + '" added and ready to use!');
+        } else {
+            alert('Error: ' + res.message);
+        }
+    }, 'json');
+});
+</script>
+
 <!-- Mobile Sticky POS Bottom Bar -->
 <div class="d-lg-none fixed-bottom bg-white border-top p-2 px-3 shadow-lg d-flex justify-content-between align-items-center" id="mobilePosBar" style="z-index: 1025;">
     <div>
         <small class="text-muted d-block" style="font-size: 0.725rem;">Total Payable (کل بل)</small>
-        <span class="fw-bold fs-6 text-primary" id="mobileGrandTotal">PKR 0.00</span>
+        <span class="fw-bold fs-6 text-primary" id="mobileGrandTotal"><?= CURRENCY ?> 0.00</span>
     </div>
     <div>
         <a href="#paymentCard" class="btn btn-primary btn-sm px-3 fw-bold d-flex align-items-center gap-1">

@@ -69,6 +69,19 @@ include __DIR__ . '/../../includes/header.php';
                                 <a href="<?= BASE_URL ?>/modules/sales/view.php?id=<?= $s['id'] ?>" class="btn btn-sm btn-light border" title="A4 Invoice & Details">
                                     <i class="bi bi-eye"></i>
                                 </a>
+                                <a href="<?= BASE_URL ?>/modules/sales/return.php?id=<?= $s['id'] ?>" class="btn btn-sm btn-outline-warning" title="Sales Return">
+                                    <i class="bi bi-arrow-return-left"></i>
+                                </a>
+                                <?php if (can_edit_records()): ?>
+                                    <a href="<?= BASE_URL ?>/modules/sales/edit.php?id=<?= $s['id'] ?>" class="btn btn-sm btn-outline-primary" title="Edit Invoice">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                <?php endif; ?>
+                                <?php if (can_delete_records()): ?>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteSale(<?= $s['id'] ?>, '<?= clean_input($s['invoice_no']) ?>')" title="Delete Invoice">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endwhile; ?>
@@ -81,5 +94,26 @@ include __DIR__ . '/../../includes/header.php';
         </table>
     </div>
 </div>
+
+<?php if (can_delete_records()): ?>
+<script>
+function deleteSale(id, invNo) {
+    if (!confirm('Delete invoice ' + invNo + '? This will restore stock and reverse customer ledger & account balances.')) return;
+    $.ajax({
+        url: '<?= BASE_URL ?>/ajax/sales.php',
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({ action: 'delete_sale', sale_id: id }),
+        success: function(res) {
+            if (res.success) {
+                location.reload();
+            } else {
+                alert('Error: ' + res.message);
+            }
+        }
+    });
+}
+</script>
+<?php endif; ?>
 
 <?php include __DIR__ . '/../../includes/footer.php'; ?>

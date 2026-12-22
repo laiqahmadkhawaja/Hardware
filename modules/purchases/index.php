@@ -7,6 +7,61 @@ require_once __DIR__ . '/../../includes/functions.php';
 check_auth();
 require_permission('purchases');
 
+if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id'])) {
+    if (!can_delete_records()) {
+        set_flash('error', 'You do not have permission to delete purchases.');
+        header("Location: " . BASE_URL . "/modules/purchases/index.php");
+        exit;
+    }
+    $pur_id = (int)$_GET['id'];
+    $conn->begin_transaction();
+    try {
+        $pur = $conn->query("SELECT * FROM purchases WHERE id = $pur_id FOR UPDATE")->fetch_assoc();
+        if (!$pur) throw new Exception('Purchase bill not found.');
+
+        $p_items = $conn->query("SELECT * FROM purchase_items WHERE purchase_id = $pur_id");
+        while ($it = $p_items->fetch_assoc()) {
+            $pid = (int)$it['product_id'];
+            $bq = (float)$it['base_quantity'];
+            $conn->query("UPDATE stock_balances SET quantity = quantity - $bq WHERE product_id = $pid AND warehouse_id = 1");
+        }
+
+        $pay_res = $conn->query("SELECT account_id, amount FROM purchase_payments WHERE purchase_id = $pur_id");
+        $rev = false;
+        if ($pay_res && $pay_res->num_rows > 0) {
+            while ($pr = $pay_res->fetch_assoc()) {
+                $acc_id = (int)$pr['account_id'];
+                $amt = (float)$pr['amount'];
+                if ($acc_id > 0 && $amt > 0) {
+                    $conn->query("UPDATE financial_accounts SET balance = balance + $amt WHERE id = $acc_id");
+                }
+            }
+            $rev = true;
+        }
+        if (!$rev && (float)$pur['paid_amount'] > 0 && (int)($pur['account_id'] ?? 0) > 0) {
+            $acc_id = (int)$pur['account_id'];
+            $amt = (float)$pur['paid_amount'];
+            $conn->query("UPDATE financial_accounts SET balance = balance + $amt WHERE id = $acc_id");
+        }
+
+        $conn->query("DELETE FROM purchase_payments WHERE purchase_id = $pur_id");
+        $ref_esc = $conn->real_escape_string($pur['purchase_no']);
+        $sup_id = (int)$pur['supplier_id'];
+        $conn->query("DELETE FROM supplier_ledger WHERE supplier_id = $sup_id AND reference_no = '$ref_esc'");
+        recalc_supplier_balance($conn, $sup_id);
+
+        $conn->query("DELETE FROM purchases WHERE id = $pur_id");
+        $conn->commit();
+        log_audit($conn, 'DELETE_PURCHASE', $pur['purchase_no'], "Deleted purchase #$pur_id");
+        set_flash('success', 'Purchase bill deleted and stock/ledger reversed.');
+    } catch (Exception $e) {
+        $conn->rollback();
+        set_flash('error', $e->getMessage());
+    }
+    header("Location: " . BASE_URL . "/modules/purchases/index.php");
+    exit;
+}
+
 $page_title = __('purchases_list');
 
 $purchases = $conn->query("SELECT p.*, s.name as supplier_name, s.name_ur as supplier_name_ur, u.username 
@@ -41,6 +96,7 @@ include __DIR__ . '/../../includes/header.php';
                     <th>Paid</th>
                     <th>Payable Balance</th>
                     <th>Status</th>
+                    <th class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -63,11 +119,18 @@ include __DIR__ . '/../../includes/header.php';
                                     <span class="badge bg-danger">Payable</span>
                                 <?php endif; ?>
                             </td>
+                            <td class="text-end text-nowrap">
+                                <?php if (can_delete_records()): ?>
+                                    <a href="?action=delete&id=<?= $p['id'] ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this purchase bill and reverse stock/ledger?')" title="Delete Purchase">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endwhile; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="8" class="text-center py-4 text-muted"><?= __('no_records') ?></td>
+                        <td colspan="9" class="text-center py-4 text-muted"><?= __('no_records') ?></td>
                     </tr>
                 <?php endif; ?>
             </tbody>

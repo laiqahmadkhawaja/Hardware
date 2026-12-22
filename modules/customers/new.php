@@ -94,12 +94,12 @@ include __DIR__ . '/../../includes/header.php';
                     <input type="text" name="address" class="form-control" placeholder="Plot / Site location">
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label small fw-bold">Credit Limit (PKR)</label>
-                    <input type="number" step="0.01" name="credit_limit" class="form-control" value="0.00">
+                    <label class="form-label small fw-bold">Credit Limit (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="credit_limit" class="form-control" value="0.00">
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label small fw-bold">Opening Balance (PKR)</label>
-                    <input type="number" step="0.01" name="opening_balance" class="form-control" value="0.00">
+                    <label class="form-label small fw-bold">Opening Balance (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="opening_balance" class="form-control" value="0.00">
                 </div>
             </div>
 

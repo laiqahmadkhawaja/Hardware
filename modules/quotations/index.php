@@ -35,7 +35,7 @@ include __DIR__ . '/../../includes/header.php';
                     <th>Quotation #</th>
                     <th>Date</th>
                     <th>Customer / Contractor</th>
-                    <th>Total Estimate (PKR)</th>
+                    <th>Total Estimate (<?= CURRENCY ?>)</th>
                     <th>Status</th>
                     <th class="text-end">Actions</th>
                 </tr>

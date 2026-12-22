@@ -110,7 +110,7 @@ include __DIR__ . '/../../includes/header.php';
                 </div>
                 <div class="col-md-6">
                     <label class="form-label small fw-bold">Quantity *</label>
-                    <input type="number" step="0.01" name="quantity" class="form-control" required placeholder="0.00">
+                    <input type="number" step="0.5" name="quantity" class="form-control" required placeholder="0.00">
                 </div>
             </div>
 

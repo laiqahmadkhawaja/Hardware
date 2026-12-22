@@ -6,7 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Timezone
+// Default timezone (overridden dynamically from DB settings once loaded)
 date_default_timezone_set('Asia/Karachi');
 
 // Base URL calculation
@@ -18,8 +18,4 @@ $raw_url = "$proto://$host" . ($script_name === '/' ? '' : $script_name);
 $base_url = preg_replace('#/(modules|ajax)(/.*)?$#i', '', $raw_url);
 define('BASE_URL', rtrim($base_url, '/'));
 
-define('APP_NAME', 'Pak Hardware ERP');
-define('APP_NAME_UR', 'پاک ہارڈویئر ای آر پی');
-define('APP_VERSION', '1.0.0');
-define('CURRENCY', 'PKR');
-define('CURRENCY_UR', 'روپے');
+define('APP_VERSION', '1.1.0');

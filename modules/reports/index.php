@@ -224,7 +224,7 @@ include __DIR__ . '/../../includes/header.php';
                     <span class="fw-semibold">
                         <i class="bi bi-pie-chart text-danger me-2"></i>Expenses Distribution
                     </span>
-                    <span class="badge bg-danger bg-opacity-10 text-danger fw-medium">PKR <?= number_format($total_expenses, 0) ?></span>
+                    <span class="badge bg-danger bg-opacity-10 text-danger fw-medium"><?= CURRENCY ?> <?= number_format($total_expenses, 0) ?></span>
                 </div>
                 <div class="card-body d-flex flex-column justify-content-center">
                     <div style="position: relative; height: 230px; width: 100%;">
@@ -252,7 +252,7 @@ include __DIR__ . '/../../includes/header.php';
                 <thead class="table-light">
                     <tr>
                         <th>Account Category / Line Item</th>
-                        <th class="text-end" style="width: 25%;">Amount (PKR)</th>
+                        <th class="text-end" style="width: 25%;">Amount (<?= CURRENCY ?>)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -283,7 +283,7 @@ include __DIR__ . '/../../includes/header.php';
                     <tr class="table-primary">
                         <td class="fw-bold fs-5">Net Operating Profit / Loss (خالص منافع)</td>
                         <td class="text-end fw-bold fs-5 <?= $net_profit >= 0 ? 'text-success' : 'text-danger' ?>">
-                            PKR <?= number_format($net_profit, 2) ?>
+                            <?= CURRENCY ?> <?= number_format($net_profit, 2) ?>
                         </td>
                     </tr>
                 </tbody>
@@ -302,7 +302,7 @@ include __DIR__ . '/../../includes/header.php';
                         <i class="bi bi-pie-chart text-primary me-2"></i>Asset Allocation Breakdown
                     </span>
                     <span class="badge bg-primary bg-opacity-10 text-primary fw-medium">
-                        Total Assets: PKR <?= number_format($total_assets, 0) ?>
+                        Total Assets: <?= CURRENCY ?> <?= number_format($total_assets, 0) ?>
                     </span>
                 </div>
                 <div class="card-body d-flex flex-column justify-content-center">
@@ -386,7 +386,7 @@ include __DIR__ . '/../../includes/header.php';
 
                     <div class="d-flex justify-content-between p-3 bg-primary text-white rounded mt-3">
                         <span class="fw-bold fs-5">TOTAL ASSETS:</span>
-                        <span class="fw-bold fs-5 font-monospace">PKR <?= number_format($total_assets, 2) ?></span>
+                        <span class="fw-bold fs-5 font-monospace"><?= CURRENCY ?> <?= number_format($total_assets, 2) ?></span>
                     </div>
                 </div>
             </div>
@@ -430,7 +430,7 @@ include __DIR__ . '/../../includes/header.php';
 
                     <div class="d-flex justify-content-between p-3 bg-primary text-white rounded mt-3">
                         <span class="fw-bold fs-5">TOTAL LIABILITIES & EQUITY:</span>
-                        <span class="fw-bold fs-5 font-monospace">PKR <?= number_format($total_liabilities_equity, 2) ?></span>
+                        <span class="fw-bold fs-5 font-monospace"><?= CURRENCY ?> <?= number_format($total_liabilities_equity, 2) ?></span>
                     </div>
                 </div>
             </div>
@@ -438,7 +438,7 @@ include __DIR__ . '/../../includes/header.php';
 
         <div class="alert alert-success mt-4 mb-0 py-2 small d-flex align-items-center">
             <i class="bi bi-shield-check fs-5 me-2"></i>
-            <span><strong>Accounting Balance Guarantee:</strong> Total Assets (PKR <?= number_format($total_assets, 2) ?>) = Total Liabilities & Owner Equity (PKR <?= number_format($total_liabilities_equity, 2) ?>) in exact matched state.</span>
+            <span><strong>Accounting Balance Guarantee:</strong> Total Assets (<?= CURRENCY ?> <?= number_format($total_assets, 2) ?>) = Total Liabilities & Owner Equity (<?= CURRENCY ?> <?= number_format($total_liabilities_equity, 2) ?>) in exact matched state.</span>
         </div>
     </div>
 
@@ -462,8 +462,8 @@ include __DIR__ . '/../../includes/header.php';
                     <tr>
                         <th>Account Title</th>
                         <th>Classification</th>
-                        <th class="text-end" style="width: 25%;">Debit (PKR)</th>
-                        <th class="text-end" style="width: 25%;">Credit (PKR)</th>
+                        <th class="text-end" style="width: 25%;">Debit (<?= CURRENCY ?>)</th>
+                        <th class="text-end" style="width: 25%;">Credit (<?= CURRENCY ?>)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -511,8 +511,8 @@ include __DIR__ . '/../../includes/header.php';
 
                     <tr class="table-dark fw-bold fs-5">
                         <td colspan="2">TOTAL BALANCED EQUALITY:</td>
-                        <td class="text-end font-monospace text-info">PKR <?= number_format($total_assets, 2) ?></td>
-                        <td class="text-end font-monospace text-info">PKR <?= number_format($total_liabilities_equity, 2) ?></td>
+                        <td class="text-end font-monospace text-info"><?= CURRENCY ?> <?= number_format($total_assets, 2) ?></td>
+                        <td class="text-end font-monospace text-info"><?= CURRENCY ?> <?= number_format($total_liabilities_equity, 2) ?></td>
                     </tr>
                 </tbody>
             </table>
@@ -532,7 +532,7 @@ document.addEventListener('DOMContentLoaded', function() {
             data: {
                 labels: ['Net Sales', 'Cost of Goods', 'Gross Profit', 'Expenses', 'Net Profit'],
                 datasets: [{
-                    label: 'Amount (PKR)',
+                    label: 'Amount (<?= CURRENCY ?>)',
                     data: [
                         <?= round($sales_data['total_sales'], 2) ?>,
                         <?= round($cogs, 2) ?>,
@@ -559,7 +559,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     tooltip: {
                         callbacks: {
                             label: function(ctx) {
-                                return ' PKR ' + Number(ctx.raw).toLocaleString('en-PK', { minimumFractionDigits: 2 });
+                                return ' <?= CURRENCY ?> ' + Number(ctx.raw).toLocaleString('en-PK', { minimumFractionDigits: 2 });
                             }
                         }
                     }
@@ -609,7 +609,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     tooltip: {
                         callbacks: {
                             label: function(ctx) {
-                                return ' ' + ctx.label + ': PKR ' + Number(ctx.raw).toLocaleString('en-PK');
+                                return ' ' + ctx.label + ': <?= CURRENCY ?> ' + Number(ctx.raw).toLocaleString('en-PK');
                             }
                         }
                     }
@@ -649,7 +649,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     tooltip: {
                         callbacks: {
                             label: function(ctx) {
-                                return ' ' + ctx.label + ': PKR ' + Number(ctx.raw).toLocaleString('en-PK');
+                                return ' ' + ctx.label + ': <?= CURRENCY ?> ' + Number(ctx.raw).toLocaleString('en-PK');
                             }
                         }
                     }
@@ -665,7 +665,7 @@ document.addEventListener('DOMContentLoaded', function() {
             data: {
                 labels: ['Total Assets', 'Liabilities + Owner Equity'],
                 datasets: [{
-                    label: 'Balance (PKR)',
+                    label: 'Balance (<?= CURRENCY ?>)',
                     data: [
                         <?= round($total_assets, 2) ?>,
                         <?= round($total_liabilities_equity, 2) ?>
@@ -683,7 +683,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     tooltip: {
                         callbacks: {
                             label: function(ctx) {
-                                return ' PKR ' + Number(ctx.raw).toLocaleString('en-PK', { minimumFractionDigits: 2 });
+                                return ' <?= CURRENCY ?> ' + Number(ctx.raw).toLocaleString('en-PK', { minimumFractionDigits: 2 });
                             }
                         }
                     }

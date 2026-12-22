@@ -161,29 +161,29 @@ include __DIR__ . '/../../includes/header.php';
                 <h6 class="fw-bold text-primary mb-2"><i class="bi bi-tag-fill me-1"></i> Pricing & Inventory Rules</h6>
 
                 <div class="col-12 col-md-3">
-                    <label class="form-label small fw-bold">Purchase Cost Price (PKR)</label>
-                    <input type="number" step="0.01" name="cost_price" class="form-control" value="0.00" required>
+                    <label class="form-label small fw-bold">Purchase Cost Price (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="cost_price" class="form-control" value="0.00" required>
                 </div>
                 <div class="col-12 col-md-3">
-                    <label class="form-label small fw-bold">Retail Price (PKR)</label>
-                    <input type="number" step="0.01" name="retail_price" class="form-control" value="0.00" required>
+                    <label class="form-label small fw-bold">Retail Price (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="retail_price" class="form-control" value="0.00" required>
                 </div>
                 <div class="col-12 col-md-3">
-                    <label class="form-label small fw-bold">Wholesale Price (PKR)</label>
-                    <input type="number" step="0.01" name="wholesale_price" class="form-control" value="0.00">
+                    <label class="form-label small fw-bold">Wholesale Price (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="wholesale_price" class="form-control" value="0.00">
                 </div>
                 <div class="col-12 col-md-3">
-                    <label class="form-label small fw-bold">Contractor Price (PKR)</label>
-                    <input type="number" step="0.01" name="contractor_price" class="form-control" value="0.00">
+                    <label class="form-label small fw-bold">Contractor Price (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="contractor_price" class="form-control" value="0.00">
                 </div>
 
                 <div class="col-12 col-md-4">
                     <label class="form-label small fw-bold">Initial Opening Stock</label>
-                    <input type="number" step="0.01" name="opening_stock" class="form-control" value="0">
+                    <input type="number" step="0.5" name="opening_stock" class="form-control" value="0">
                 </div>
                 <div class="col-12 col-md-4">
                     <label class="form-label small fw-bold">Low Stock Alert Level</label>
-                    <input type="number" step="0.01" name="alert_quantity" class="form-control" value="10">
+                    <input type="number" step="0.5" name="alert_quantity" class="form-control" value="10">
                 </div>
                 <div class="col-12 col-md-4">
                     <label class="form-label small fw-bold">Rack / Yard Location</label>

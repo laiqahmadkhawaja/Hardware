@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->query("UPDATE financial_accounts SET balance = balance - $amount WHERE id = $account_id");
 
             $conn->commit();
-            log_audit($conn, 'RECORD_EXPENSE', $expense_no, "Recorded expense of PKR $amount ($payee)");
+            log_audit($conn, 'RECORD_EXPENSE', $expense_no, "Recorded expense of " . CURRENCY . " $amount ($payee)");
             set_flash('success', 'Expense recorded successfully.');
             header("Location: " . BASE_URL . "/modules/expenses/index.php");
             exit;
@@ -70,8 +70,8 @@ include __DIR__ . '/../../includes/header.php';
     <div class="card-body p-4">
         <form method="POST" action="">
             <div class="mb-3">
-                <label class="form-label small fw-bold">Expense Amount (PKR) *</label>
-                <input type="number" step="0.01" name="amount" class="form-control form-control-lg fw-bold text-danger" placeholder="0.00" required>
+                <label class="form-label small fw-bold">Expense Amount (<?= CURRENCY ?>) *</label>
+                <input type="number" step="0.5" name="amount" class="form-control form-control-lg fw-bold text-danger" placeholder="0.00" required>
             </div>
 
             <div class="row g-3 mb-3">
@@ -96,7 +96,7 @@ include __DIR__ . '/../../includes/header.php';
                 <label class="form-label small fw-bold">Disbursed From Account *</label>
                 <select name="account_id" class="form-select" required>
                     <?php while ($a = $accounts->fetch_assoc()): ?>
-                        <option value="<?= $a['id'] ?>"><?= clean_input($a['name']) ?> (Balance: PKR <?= number_format($a['balance'], 2) ?>)</option>
+                        <option value="<?= $a['id'] ?>"><?= clean_input($a['name']) ?> (Balance: <?= CURRENCY ?> <?= number_format($a['balance'], 2) ?>)</option>
                     <?php endwhile; ?>
                 </select>
             </div>

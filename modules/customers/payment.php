@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->query("UPDATE financial_accounts SET balance = balance + $amount WHERE id = $account_id");
 
             $conn->commit();
-            log_audit($conn, 'CUSTOMER_PAYMENT', $ref_no, "Received PKR $amount from customer #$id");
+            log_audit($conn, 'CUSTOMER_PAYMENT', $ref_no, "Received " . CURRENCY . " $amount from customer #$id");
             set_flash('success', 'Payment received and Khata updated successfully!');
             header("Location: " . BASE_URL . "/modules/customers/ledger.php?id=$id");
             exit;
@@ -83,8 +83,8 @@ include __DIR__ . '/../../includes/header.php';
     <div class="card-body p-4">
         <form method="POST" action="">
             <div class="mb-3">
-                <label class="form-label small fw-bold">Receipt Amount (PKR) *</label>
-                <input type="number" step="0.01" name="amount" class="form-control form-control-lg fw-bold text-success" value="<?= $cust['current_balance'] > 0 ? $cust['current_balance'] : '' ?>" required>
+                <label class="form-label small fw-bold">Receipt Amount (<?= CURRENCY ?>) *</label>
+                <input type="number" step="0.5" name="amount" class="form-control form-control-lg fw-bold text-success" value="<?= $cust['current_balance'] > 0 ? $cust['current_balance'] : '' ?>" required>
             </div>
 
             <div class="row g-3 mb-3">

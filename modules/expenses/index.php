@@ -7,6 +7,32 @@ require_once __DIR__ . '/../../includes/functions.php';
 check_auth();
 require_permission('expenses');
 
+if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id'])) {
+    if (!can_delete_records()) {
+        set_flash('error', 'You do not have permission to delete expenses.');
+        header("Location: " . BASE_URL . "/modules/expenses/index.php");
+        exit;
+    }
+    $del_id = (int)$_GET['id'];
+    $conn->begin_transaction();
+    try {
+        $exp = $conn->query("SELECT * FROM expenses WHERE id = $del_id FOR UPDATE")->fetch_assoc();
+        if (!$exp) throw new Exception('Expense not found.');
+        $acc_id = (int)$exp['account_id'];
+        $amt = (float)$exp['amount'];
+        $conn->query("UPDATE financial_accounts SET balance = balance + $amt WHERE id = $acc_id");
+        $conn->query("DELETE FROM expenses WHERE id = $del_id");
+        $conn->commit();
+        log_audit($conn, 'DELETE_EXPENSE', $exp['expense_no'], "Deleted expense #$del_id");
+        set_flash('success', 'Expense deleted and account balance restored.');
+    } catch (Exception $e) {
+        $conn->rollback();
+        set_flash('error', $e->getMessage());
+    }
+    header("Location: " . BASE_URL . "/modules/expenses/index.php");
+    exit;
+}
+
 $page_title = __('expenses');
 
 $expenses = $conn->query("SELECT e.*, ec.name as category_name, ec.name_ur as category_name_ur, fa.name as account_name, u.username 
@@ -56,7 +82,8 @@ include __DIR__ . '/../../includes/header.php';
                     <th>Category</th>
                     <th>Account Disbursed</th>
                     <th>Payee / Description</th>
-                    <th class="text-end">Amount (PKR)</th>
+                    <th class="text-end">Amount (<?= CURRENCY ?>)</th>
+                    <th class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -76,11 +103,19 @@ include __DIR__ . '/../../includes/header.php';
                                 <small class="text-muted"><?= clean_input($e['description']) ?></small>
                             </td>
                             <td class="text-end fw-bold text-danger"><?= format_currency($e['amount']) ?></td>
+                            <td class="text-end text-nowrap">
+                                <?php if (can_edit_records()): ?>
+                                    <a href="<?= BASE_URL ?>/modules/expenses/edit.php?id=<?= $e['id'] ?>" class="btn btn-sm btn-light border" title="Edit Expense"><i class="bi bi-pencil"></i></a>
+                                <?php endif; ?>
+                                <?php if (can_delete_records()): ?>
+                                    <a href="?action=delete&id=<?= $e['id'] ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this expense and refund account balance?')" title="Delete Expense"><i class="bi bi-trash"></i></a>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endwhile; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="6" class="text-center py-4 text-muted"><?= __('no_records') ?></td>
+                        <td colspan="7" class="text-center py-4 text-muted"><?= __('no_records') ?></td>
                     </tr>
                 <?php endif; ?>
             </tbody>

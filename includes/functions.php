@@ -4,6 +4,46 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/language.php';
 
+// Load dynamic application settings from DB (currency, app name, timezone, qty step)
+if (!function_exists('load_app_settings')) {
+    function load_app_settings($conn) {
+        static $loaded = false;
+        if ($loaded) return;
+        $loaded = true;
+
+        $defaults = [
+            'currency_code'   => 'PKR',
+            'currency_symbol' => 'PKR',
+            'app_name'        => 'Pak Hardware ERP',
+            'app_name_ur'     => 'پاک ہارڈویئر ای آر پی',
+            'timezone'        => 'Asia/Karachi',
+            'qty_step'        => '0.5',
+        ];
+
+        $res = @$conn->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('currency_code','currency_symbol','app_name','app_name_ur','timezone','qty_step')");
+        if ($res) {
+            while ($row = $res->fetch_assoc()) {
+                if ($row['setting_value'] !== null && $row['setting_value'] !== '') {
+                    $defaults[$row['setting_key']] = $row['setting_value'];
+                }
+            }
+        }
+
+        if (!defined('CURRENCY')) define('CURRENCY', $defaults['currency_symbol'] ?: $defaults['currency_code']);
+        if (!defined('CURRENCY_CODE')) define('CURRENCY_CODE', $defaults['currency_code']);
+        if (!defined('CURRENCY_SYMBOL')) define('CURRENCY_SYMBOL', $defaults['currency_symbol']);
+        if (!defined('CURRENCY_UR')) define('CURRENCY_UR', $defaults['currency_symbol']);
+        if (!defined('APP_NAME')) define('APP_NAME', $defaults['app_name']);
+        if (!defined('APP_NAME_UR')) define('APP_NAME_UR', $defaults['app_name_ur']);
+        if (!defined('QTY_STEP')) define('QTY_STEP', $defaults['qty_step']);
+
+        if (!empty($defaults['timezone'])) {
+            @date_default_timezone_set($defaults['timezone']);
+        }
+    }
+}
+load_app_settings($conn);
+
 // Safe sanitization
 function clean_input($data) {
     if (is_array($data)) {
@@ -108,4 +148,44 @@ function generate_barcode_svg($text, $height = 36, $barWidth = 1.3) {
     }
     $totalWidth = $curX + 4;
     return "<svg viewBox='0 0 $totalWidth $height' width='$totalWidth' height='$height' xmlns='http://www.w3.org/2000/svg' style='display:inline-block; max-width: 100%; height: auto;'>$rects</svg>";
+}
+
+// Recalculate customer ledger running balances and current_balance cleanly
+function recalc_customer_balance($conn, $customer_id) {
+    $customer_id = (int)$customer_id;
+    $res = $conn->query("SELECT id, debit, credit FROM customer_ledger WHERE customer_id = $customer_id ORDER BY date ASC, id ASC");
+    $running = 0.00;
+    if ($res) {
+        $up = $conn->prepare("UPDATE customer_ledger SET running_balance = ? WHERE id = ?");
+        while ($row = $res->fetch_assoc()) {
+            $running += (float)$row['debit'] - (float)$row['credit'];
+            $lid = (int)$row['id'];
+            $up->bind_param("di", $running, $lid);
+            $up->execute();
+        }
+    }
+    $stmt = $conn->prepare("UPDATE customers SET current_balance = ? WHERE id = ?");
+    $stmt->bind_param("di", $running, $customer_id);
+    $stmt->execute();
+    return $running;
+}
+
+// Recalculate supplier ledger running balances and current_balance cleanly
+function recalc_supplier_balance($conn, $supplier_id) {
+    $supplier_id = (int)$supplier_id;
+    $res = $conn->query("SELECT id, debit, credit FROM supplier_ledger WHERE supplier_id = $supplier_id ORDER BY date ASC, id ASC");
+    $running = 0.00;
+    if ($res) {
+        $up = $conn->prepare("UPDATE supplier_ledger SET running_balance = ? WHERE id = ?");
+        while ($row = $res->fetch_assoc()) {
+            $running += (float)$row['credit'] - (float)$row['debit'];
+            $lid = (int)$row['id'];
+            $up->bind_param("di", $running, $lid);
+            $up->execute();
+        }
+    }
+    $stmt = $conn->prepare("UPDATE suppliers SET current_balance = ? WHERE id = ?");
+    $stmt->bind_param("di", $running, $supplier_id);
+    $stmt->execute();
+    return $running;
 }

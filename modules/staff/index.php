@@ -75,6 +75,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
+// Update Role Permissions (Admin only)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_role_permissions') {
+    if (!is_admin()) {
+        $error = 'Only Administrator can modify role permissions.';
+    } else {
+        $role_id = (int)$_POST['role_id'];
+        $role_res = $conn->query("SELECT name FROM roles WHERE id = $role_id LIMIT 1")->fetch_assoc();
+        if ($role_res && $role_res['name'] === 'admin') {
+            $error = 'Super Admin always has full permissions.';
+        } else {
+            $perms = $_POST['perms'] ?? [];
+            $perms_clean = array_map('clean_input', $perms);
+            $perms_str = implode(',', $perms_clean);
+            $stmt_r = $conn->prepare("UPDATE roles SET permissions = ? WHERE id = ?");
+            $stmt_r->bind_param("si", $perms_str, $role_id);
+            $stmt_r->execute();
+            log_audit($conn, 'UPDATE_ROLE_PERMS', "ROLE-$role_id", "Updated permissions: $perms_str");
+            set_flash('success', 'Role permissions updated successfully.');
+            header("Location: " . BASE_URL . "/modules/staff/index.php");
+            exit;
+        }
+    }
+}
+
 $page_title = __('staff') . ' & Roles';
 
 $users = $conn->query("SELECT u.*, r.display_name as role_name, b.name as branch_name 
@@ -84,6 +108,8 @@ $users = $conn->query("SELECT u.*, r.display_name as role_name, b.name as branch
                        ORDER BY u.id ASC");
 
 $roles = $conn->query("SELECT * FROM roles ORDER BY id ASC");
+$roles_arr = [];
+while ($rr = $roles->fetch_assoc()) $roles_arr[] = $rr;
 
 include __DIR__ . '/../../includes/header.php';
 ?>
@@ -145,6 +171,80 @@ include __DIR__ . '/../../includes/header.php';
         </table>
     </div>
 </div>
+
+<?php if (is_admin()): ?>
+<!-- Role Permissions Management (Admin Only) -->
+<div class="card card-custom mt-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div>
+            <h6 class="fw-bold mb-0"><i class="bi bi-key-fill me-1 text-primary"></i> Role Permissions (ایڈمن کنٹرول)</h6>
+            <small class="text-muted">Control which roles can view modules, edit bills/payments, or delete records</small>
+        </div>
+    </div>
+    <div class="card-body">
+        <?php
+        $all_perm_options = [
+            'dashboard'      => 'Dashboard',
+            'pos'            => 'POS Terminal',
+            'sales'          => 'Sales Register',
+            'sales_return'   => 'Sales Returns',
+            'products'       => 'Products',
+            'units'          => 'Units',
+            'inventory'      => 'Inventory',
+            'purchases'      => 'Purchases',
+            'customers'      => 'Customers & Receipts',
+            'suppliers'      => 'Suppliers & Payments',
+            'expenses'       => 'Expenses',
+            'reports'        => 'Reports',
+            'staff'          => 'Staff',
+            'settings'       => 'Settings & Accounts',
+            'edit_records'   => 'Edit Bills / Payments / Entries',
+            'delete_records' => 'Delete Bills / Payments / Entries',
+        ];
+        ?>
+        <div class="row g-3">
+            <?php foreach ($roles_arr as $role):
+                $is_super = ($role['name'] === 'admin' || $role['permissions'] === 'all');
+                $cur_perms = array_map('trim', explode(',', (string)$role['permissions']));
+            ?>
+                <div class="col-md-6">
+                    <form method="POST" action="" class="border rounded p-3 h-100 bg-light">
+                        <input type="hidden" name="action" value="update_role_permissions">
+                        <input type="hidden" name="role_id" value="<?= $role['id'] ?>">
+                        <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                            <div>
+                                <span class="fw-bold"><?= clean_input($role['display_name']) ?></span>
+                                <span class="badge bg-secondary ms-1"><?= clean_input($role['name']) ?></span>
+                            </div>
+                            <?php if ($is_super): ?>
+                                <span class="badge bg-success">Full Access (All)</span>
+                            <?php else: ?>
+                                <button type="submit" class="btn btn-primary btn-sm py-0 px-2">Save</button>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($is_super): ?>
+                            <div class="small text-muted">Super Admin always has unrestricted access to view, create, edit, and delete all records.</div>
+                        <?php else: ?>
+                            <div class="row g-1">
+                                <?php foreach ($all_perm_options as $pkey => $plabel): ?>
+                                    <div class="col-6">
+                                        <div class="form-check form-check-sm">
+                                            <input class="form-check-input" type="checkbox" name="perms[]" value="<?= $pkey ?>" id="r<?= $role['id'] ?>_<?= $pkey ?>" <?= in_array($pkey, $cur_perms) ? 'checked' : '' ?>>
+                                            <label class="form-check-label small <?= ($pkey === 'edit_records' || $pkey === 'delete_records') ? 'fw-bold text-danger' : '' ?>" for="r<?= $role['id'] ?>_<?= $pkey ?>">
+                                                <?= clean_input($plabel) ?>
+                                            </label>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    </form>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- Modal: Add New Staff Member -->
 <div class="modal fade" id="modalAddUser" tabindex="-1">

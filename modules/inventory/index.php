@@ -80,7 +80,7 @@ include __DIR__ . '/../../includes/header.php';
                     <th>Current Balance</th>
                     <th>Avg Cost</th>
                     <th>Retail Price</th>
-                    <th>Valuation (PKR)</th>
+                    <th>Valuation (<?= CURRENCY ?>)</th>
                     <th>Status</th>
                 </tr>
             </thead>

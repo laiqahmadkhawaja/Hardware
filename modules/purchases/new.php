@@ -213,7 +213,7 @@ include __DIR__ . '/../../includes/header.php';
                         <tr>
                             <th style="width: 45%;">Hardware Product</th>
                             <th style="width: 20%;">Quantity Received</th>
-                            <th style="width: 20%;">Purchase Unit Cost (PKR)</th>
+                            <th style="width: 20%;">Purchase Unit Cost (<?= CURRENCY ?>)</th>
                             <th style="width: 15%;">Line Total</th>
                             <th></th>
                         </tr>
@@ -234,10 +234,10 @@ include __DIR__ . '/../../includes/header.php';
                                 </select>
                             </td>
                             <td>
-                                <input type="number" step="0.01" name="quantity[]" class="form-control qty-input" value="1" required oninput="calcRow(this)">
+                                <input type="number" step="0.5" name="quantity[]" class="form-control qty-input" value="1" required oninput="calcRow(this)">
                             </td>
                             <td>
-                                <input type="number" step="0.01" name="unit_cost[]" class="form-control cost-input" value="0.00" required oninput="calcRow(this)">
+                                <input type="number" step="0.5" name="unit_cost[]" class="form-control cost-input" value="0.00" required oninput="calcRow(this)">
                             </td>
                             <td class="fw-bold line-total text-end">0.00</td>
                             <td class="text-center">
@@ -256,11 +256,11 @@ include __DIR__ . '/../../includes/header.php';
             <div class="card card-custom p-3 bg-light">
                 <div class="d-flex justify-content-between mb-2">
                     <span class="fw-bold">Total Bill:</span>
-                    <span class="fw-bold fs-5 text-primary" id="lblGrandTotal">PKR 0.00</span>
+                    <span class="fw-bold fs-5 text-primary" id="lblGrandTotal"><?= CURRENCY ?> 0.00</span>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label small fw-bold">Amount Paid Now (PKR)</label>
-                    <input type="number" step="0.01" name="paid_amount" id="txtPaidAmount" class="form-control text-success fw-bold" value="0.00">
+                    <label class="form-label small fw-bold">Amount Paid Now (<?= CURRENCY ?>)</label>
+                    <input type="number" step="0.5" name="paid_amount" id="txtPaidAmount" class="form-control text-success fw-bold" value="0.00">
                 </div>
                 <div class="row g-2 mb-3">
                     <div class="col-6">
@@ -318,7 +318,7 @@ function recalcTotal() {
     document.querySelectorAll('.line-total').forEach(el => {
         grand += parseFloat(el.textContent) || 0;
     });
-    document.getElementById('lblGrandTotal').textContent = 'PKR ' + grand.toFixed(2);
+    document.getElementById('lblGrandTotal').textContent = '<?= CURRENCY ?> ' + grand.toFixed(2);
 }
 
 document.getElementById('btnAddRow').addEventListener('click', function() {

@@ -75,7 +75,7 @@ include __DIR__ . '/../../includes/header.php';
                             <th>Hardware Product</th>
                             <th class="text-center">Estimated Qty</th>
                             <th class="text-end">Quoted Unit Rate</th>
-                            <th class="text-end">Total (PKR)</th>
+                            <th class="text-end">Total (<?= CURRENCY ?>)</th>
                         </tr>
                     </thead>
                     <tbody>

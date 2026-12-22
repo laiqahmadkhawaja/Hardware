@@ -33,7 +33,7 @@ include __DIR__ . '/../../includes/header.php';
                     <th>Company</th>
                     <th>Phone #</th>
                     <th>Address</th>
-                    <th>Payable Balance (PKR)</th>
+                    <th>Payable Balance (<?= CURRENCY ?>)</th>
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>

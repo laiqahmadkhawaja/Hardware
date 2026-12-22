@@ -348,7 +348,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 labels: <?= json_encode($chart_labels) ?>,
                 datasets: [
                     {
-                        label: 'Gross Sales (PKR)',
+                        label: 'Gross Sales (<?= CURRENCY ?>)',
                         data: <?= json_encode($chart_sales) ?>,
                         borderColor: '#2563eb',
                         backgroundColor: 'rgba(37, 99, 235, 0.12)',
@@ -362,7 +362,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         pointHoverRadius: 6
                     },
                     {
-                        label: 'Cash Inflow (PKR)',
+                        label: 'Cash Inflow (<?= CURRENCY ?>)',
                         data: <?= json_encode($chart_collections) ?>,
                         borderColor: '#10b981',
                         backgroundColor: 'rgba(16, 185, 129, 0.08)',
@@ -474,7 +474,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     tooltip: {
                         callbacks: {
                             label: function(context) {
-                                return ' ' + context.label + ': PKR ' + Number(context.raw).toLocaleString('en-PK');
+                                return ' ' + context.label + ': <?= CURRENCY ?> ' + Number(context.raw).toLocaleString('en-PK');
                             }
                         }
                     }

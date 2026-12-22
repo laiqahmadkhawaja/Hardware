@@ -177,8 +177,8 @@ include __DIR__ . '/../../includes/header.php';
                             <input type="text" name="iban" class="form-control" placeholder="PK36MEZN...">
                         </div>
                         <div class="col-12 col-md-6">
-                            <label class="form-label small fw-bold">Opening Balance (PKR)</label>
-                            <input type="number" step="0.01" name="opening_balance" class="form-control" value="0.00">
+                            <label class="form-label small fw-bold">Opening Balance (<?= CURRENCY ?>)</label>
+                            <input type="number" step="0.5" name="opening_balance" class="form-control" value="0.00">
                         </div>
                         <div class="col-12 col-md-6 d-flex align-items-center pt-3">
                             <div class="form-check form-switch">

@@ -128,7 +128,7 @@ include __DIR__ . '/../../includes/header.php';
                         <tr>
                             <th style="width: 50%;">Hardware Product</th>
                             <th style="width: 20%;">Estimated Quantity</th>
-                            <th style="width: 20%;">Quoted Unit Price (PKR)</th>
+                            <th style="width: 20%;">Quoted Unit Price (<?= CURRENCY ?>)</th>
                             <th style="width: 10%;"></th>
                         </tr>
                     </thead>
@@ -148,10 +148,10 @@ include __DIR__ . '/../../includes/header.php';
                                 </select>
                             </td>
                             <td>
-                                <input type="number" step="0.01" name="quantity[]" class="form-control" value="1" required>
+                                <input type="number" step="0.5" name="quantity[]" class="form-control" value="1" required>
                             </td>
                             <td>
-                                <input type="number" step="0.01" name="unit_price[]" class="form-control price-q" value="0.00" required>
+                                <input type="number" step="0.5" name="unit_price[]" class="form-control price-q" value="0.00" required>
                             </td>
                             <td class="text-center">
                                 <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeQRow(this)"><i class="bi bi-x-circle fs-5"></i></button>
