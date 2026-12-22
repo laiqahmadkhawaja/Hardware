@@ -42,6 +42,14 @@ if (!function_exists('load_app_settings')) {
         }
     }
 }
+// Auto-apply pending DB migrations once per session when deployed to a server
+if (isset($conn) && (!isset($_SESSION['db_migrations_ver']) || $_SESSION['db_migrations_ver'] !== '009')) {
+    require_once __DIR__ . '/../database/migrate.php';
+    $mres = @run_pending_migrations($conn);
+    if (empty($mres['errors'])) {
+        $_SESSION['db_migrations_ver'] = '009';
+    }
+}
 load_app_settings($conn);
 
 // Safe sanitization

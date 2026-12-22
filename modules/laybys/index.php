@@ -15,12 +15,13 @@ $laybys = $conn->query("SELECT l.*, c.name as customer_name, c.phone as customer
                         LEFT JOIN sales s ON l.sale_id = s.id
                         ORDER BY l.id DESC LIMIT 200");
 
-$stats = $conn->query("SELECT
+$stats_res = $conn->query("SELECT
     SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_cnt,
     SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) as ready_cnt,
     IFNULL(SUM(CASE WHEN status IN ('active','paid') THEN paid_amount ELSE 0 END), 0) as held_deposits,
     IFNULL(SUM(CASE WHEN status = 'active' THEN balance_amount ELSE 0 END), 0) as pending_balance
-    FROM laybys")->fetch_assoc();
+    FROM laybys");
+$stats = $stats_res ? $stats_res->fetch_assoc() : ['active_cnt' => 0, 'ready_cnt' => 0, 'held_deposits' => 0, 'pending_balance' => 0];
 
 $page_title = 'Lay-by / Installment Bookings';
 include __DIR__ . '/../../includes/header.php';
