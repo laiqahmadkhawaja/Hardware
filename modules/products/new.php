@@ -46,6 +46,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt_sb->bind_param("idd", $product_id, $opening_stock, $cost_price);
                 $stmt_sb->execute();
 
+                // Save alternate selling units (major units)
+                if (!empty($_POST['alt_unit_id']) && is_array($_POST['alt_unit_id'])) {
+                    $pu_stmt = $conn->prepare("INSERT INTO product_units (product_id, unit_id, conversion_factor, unit_price, wholesale_price, contractor_price) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE conversion_factor=VALUES(conversion_factor), unit_price=VALUES(unit_price), wholesale_price=VALUES(wholesale_price), contractor_price=VALUES(contractor_price)");
+                    foreach ($_POST['alt_unit_id'] as $idx => $u_id) {
+                        $u_id = (int)$u_id;
+                        $factor = (float)($_POST['alt_conversion'][$idx] ?? 1);
+                        $u_ret = isset($_POST['alt_unit_price'][$idx]) && $_POST['alt_unit_price'][$idx] !== '' ? (float)$_POST['alt_unit_price'][$idx] : null;
+                        $u_who = isset($_POST['alt_wholesale_price'][$idx]) && $_POST['alt_wholesale_price'][$idx] !== '' ? (float)$_POST['alt_wholesale_price'][$idx] : null;
+                        $u_con = isset($_POST['alt_contractor_price'][$idx]) && $_POST['alt_contractor_price'][$idx] !== '' ? (float)$_POST['alt_contractor_price'][$idx] : null;
+                        if ($u_id > 0 && $u_id !== $base_unit_id && $factor > 0) {
+                            $pu_stmt->bind_param("iidddd", $product_id, $u_id, $factor, $u_ret, $u_who, $u_con);
+                            $pu_stmt->execute();
+                        }
+                    }
+                }
+
                 // If opening stock > 0, record movement
                 if ($opening_stock > 0) {
                     $ref_no = 'OPN-' . date('Ymd') . '-' . $product_id;
@@ -72,6 +88,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $categories = $conn->query("SELECT * FROM categories ORDER BY name ASC");
 $brands = $conn->query("SELECT * FROM brands ORDER BY name ASC");
 $units = $conn->query("SELECT * FROM units ORDER BY name ASC");
+$all_units_arr = [];
+while ($ur = $units->fetch_assoc()) $all_units_arr[] = $ur;
 
 $page_title = 'Add New Product';
 include __DIR__ . '/../../includes/header.php';
@@ -111,11 +129,11 @@ include __DIR__ . '/../../includes/header.php';
                         </button>
                     </div>
                     <select name="base_unit_id" id="base_unit_id" class="form-select" required>
-                        <?php while ($u = $units->fetch_assoc()): ?>
+                        <?php foreach ($all_units_arr as $u): ?>
                             <option value="<?= $u['id'] ?>">
                                 <?= clean_input($u['name']) ?> (<?= clean_input($u['name_ur']) ?>)
                             </option>
-                        <?php endwhile; ?>
+                        <?php endforeach; ?>
                     </select>
                 </div>
 
@@ -158,23 +176,23 @@ include __DIR__ . '/../../includes/header.php';
                 </div>
 
                 <hr class="my-3">
-                <h6 class="fw-bold text-primary mb-2"><i class="bi bi-tag-fill me-1"></i> Pricing & Inventory Rules</h6>
+                <h6 class="fw-bold text-primary mb-2"><i class="bi bi-tag-fill me-1"></i> Minor (Base) Unit Pricing & Inventory Rules</h6>
 
                 <div class="col-12 col-md-3">
                     <label class="form-label small fw-bold">Purchase Cost Price (<?= CURRENCY ?>)</label>
-                    <input type="number" step="0.5" name="cost_price" class="form-control" value="0.00" required>
+                    <input type="number" step="0.5" name="cost_price" id="baseCostPrice" class="form-control base-price-inp" value="0.00" required>
                 </div>
                 <div class="col-12 col-md-3">
                     <label class="form-label small fw-bold">Retail Price (<?= CURRENCY ?>)</label>
-                    <input type="number" step="0.5" name="retail_price" class="form-control" value="0.00" required>
+                    <input type="number" step="0.5" name="retail_price" id="baseRetailPrice" class="form-control base-price-inp" value="0.00" required>
                 </div>
                 <div class="col-12 col-md-3">
                     <label class="form-label small fw-bold">Wholesale Price (<?= CURRENCY ?>)</label>
-                    <input type="number" step="0.5" name="wholesale_price" class="form-control" value="0.00">
+                    <input type="number" step="0.5" name="wholesale_price" id="baseWholesalePrice" class="form-control base-price-inp" value="0.00">
                 </div>
                 <div class="col-12 col-md-3">
                     <label class="form-label small fw-bold">Contractor Price (<?= CURRENCY ?>)</label>
-                    <input type="number" step="0.5" name="contractor_price" class="form-control" value="0.00">
+                    <input type="number" step="0.5" name="contractor_price" id="baseContractorPrice" class="form-control base-price-inp" value="0.00">
                 </div>
 
                 <div class="col-12 col-md-4">
@@ -189,7 +207,91 @@ include __DIR__ . '/../../includes/header.php';
                     <label class="form-label small fw-bold">Rack / Yard Location</label>
                     <input type="text" name="rack_location" class="form-control" placeholder="e.g. Shed-A, Bin 12">
                 </div>
+
+                <!-- Major / Alternate Selling Units with Two-Way Minor<->Major Calculator -->
+                <div class="col-12 mt-3">
+                    <div class="border rounded p-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                            <div>
+                                <h6 class="fw-bold mb-0"><i class="bi bi-rulers me-1 text-primary"></i> Related Major / Alternate Units (میجر یونٹس)</h6>
+                                <small class="text-muted">Only units added here (plus Base Unit) will appear in POS & Purchase dropdowns. Typing Major unit rate auto-calculates Minor unit rate & vice versa.</small>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addAltUnitRow()">
+                                <i class="bi bi-plus-lg me-1"></i> Add Related Unit
+                            </button>
+                        </div>
+                        <div id="altUnitsContainer"></div>
+                    </div>
+                </div>
             </div>
+
+            <script>
+            function addAltUnitRow() {
+                const options = `<?php foreach ($all_units_arr as $u): ?><option value="<?= $u['id'] ?>"><?= clean_input($u['name']) ?> (<?= clean_input($u['code']) ?>)</option><?php endforeach; ?>`;
+                const factor = 12;
+                const bRet = parseFloat(document.getElementById('baseRetailPrice').value) || 0;
+                const bWho = parseFloat(document.getElementById('baseWholesalePrice').value) || 0;
+                const bCon = parseFloat(document.getElementById('baseContractorPrice').value) || 0;
+                const row = document.createElement('div');
+                row.className = 'row g-2 align-items-end mb-2 p-2 bg-white border rounded alt-unit-row';
+                row.innerHTML = `
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold mb-1">Major Unit</label>
+                        <select name="alt_unit_id[]" class="form-select form-select-sm">${options}</select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold mb-1">1 Major = ? Base</label>
+                        <input type="number" step="0.5" min="0.0001" name="alt_conversion[]" class="form-control form-control-sm alt-factor" value="${factor}" oninput="syncMajorFromBase(this.closest('.alt-unit-row'))" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold mb-1">Retail (<?= CURRENCY ?>)</label>
+                        <input type="number" step="0.5" name="alt_unit_price[]" class="form-control form-control-sm alt-retail" value="${(bRet * factor).toFixed(2)}" oninput="syncBaseFromMajor(this.closest('.alt-unit-row'), 'retail')">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold mb-1">Wholesale</label>
+                        <input type="number" step="0.5" name="alt_wholesale_price[]" class="form-control form-control-sm alt-wholesale" value="${(bWho * factor).toFixed(2)}" oninput="syncBaseFromMajor(this.closest('.alt-unit-row'), 'wholesale')">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold mb-1">Contractor</label>
+                        <input type="number" step="0.5" name="alt_contractor_price[]" class="form-control form-control-sm alt-contractor" value="${(bCon * factor).toFixed(2)}" oninput="syncBaseFromMajor(this.closest('.alt-unit-row'), 'contractor')">
+                    </div>
+                    <div class="col-md-1 text-end">
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('.alt-unit-row').remove()"><i class="bi bi-trash"></i></button>
+                    </div>`;
+                document.getElementById('altUnitsContainer').appendChild(row);
+            }
+
+            function syncMajorFromBase(row) {
+                const f = parseFloat(row.querySelector('.alt-factor').value) || 1;
+                const bRet = parseFloat(document.getElementById('baseRetailPrice').value) || 0;
+                const bWho = parseFloat(document.getElementById('baseWholesalePrice').value) || 0;
+                const bCon = parseFloat(document.getElementById('baseContractorPrice').value) || 0;
+                row.querySelector('.alt-retail').value = (bRet * f).toFixed(2);
+                row.querySelector('.alt-wholesale').value = (bWho * f).toFixed(2);
+                row.querySelector('.alt-contractor').value = (bCon * f).toFixed(2);
+            }
+
+            function syncBaseFromMajor(row, tier) {
+                const f = parseFloat(row.querySelector('.alt-factor').value) || 1;
+                if (f <= 0) return;
+                if (tier === 'retail') {
+                    const v = parseFloat(row.querySelector('.alt-retail').value) || 0;
+                    document.getElementById('baseRetailPrice').value = (v / f).toFixed(2);
+                } else if (tier === 'wholesale') {
+                    const v = parseFloat(row.querySelector('.alt-wholesale').value) || 0;
+                    document.getElementById('baseWholesalePrice').value = (v / f).toFixed(2);
+                } else if (tier === 'contractor') {
+                    const v = parseFloat(row.querySelector('.alt-contractor').value) || 0;
+                    document.getElementById('baseContractorPrice').value = (v / f).toFixed(2);
+                }
+            }
+
+            document.querySelectorAll('.base-price-inp').forEach(inp => {
+                inp.addEventListener('input', () => {
+                    document.querySelectorAll('.alt-unit-row').forEach(row => syncMajorFromBase(row));
+                });
+            });
+            </script>
 
             <div class="mt-4 pt-3 border-top text-end">
                 <button type="submit" class="btn btn-primary px-4 fw-semibold">

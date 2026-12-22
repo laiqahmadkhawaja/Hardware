@@ -42,7 +42,7 @@ if ($products_list) {
 
 if (!empty($prod_ids)) {
     $ids_str = implode(',', $prod_ids);
-    $pu_res = $conn->query("SELECT pu.product_id, pu.unit_id, pu.conversion_factor, pu.unit_price, u.name as unit_name, u.code as unit_code, u.step_value
+    $pu_res = $conn->query("SELECT pu.product_id, pu.unit_id, pu.conversion_factor, pu.unit_price, pu.wholesale_price, pu.contractor_price, u.name as unit_name, u.code as unit_code, u.step_value
                             FROM product_units pu
                             JOIN units u ON pu.unit_id = u.id
                             WHERE pu.product_id IN ($ids_str)");
@@ -467,7 +467,34 @@ $('#clearSearch').click(function() {
     applyGridFilters();
 });
 
-// Price Tier Change updates both catalog card price tags and items in cart
+// Resolve accurate price for any cart item given its selected unit and active price tier
+function resolveUnitTierPrice(item, tier) {
+    let baseTierPrice = parseFloat(item.base_retail || 0);
+    if (tier === 'wholesale') baseTierPrice = parseFloat(item.base_wholesale || item.base_retail || 0);
+    if (tier === 'contractor') baseTierPrice = parseFloat(item.base_contractor || item.base_retail || 0);
+
+    if (parseInt(item.unit_id) === parseInt(item.base_unit_id)) {
+        return baseTierPrice;
+    }
+
+    const au = (item.alt_units || []).find(u => parseInt(u.unit_id) === parseInt(item.unit_id));
+    if (au) {
+        const factor = parseFloat(au.conversion_factor) || 1;
+        if (tier === 'wholesale' && au.wholesale_price !== null && au.wholesale_price !== undefined) {
+            return parseFloat(au.wholesale_price);
+        }
+        if (tier === 'contractor' && au.contractor_price !== null && au.contractor_price !== undefined) {
+            return parseFloat(au.contractor_price);
+        }
+        if (tier === 'retail' && au.unit_price !== null && au.unit_price !== undefined) {
+            return parseFloat(au.unit_price);
+        }
+        return parseFloat((baseTierPrice * factor).toFixed(2));
+    }
+    return parseFloat((baseTierPrice * (item.conversion_factor || 1)).toFixed(2));
+}
+
+// Price Tier Change updates both catalog card price tags and items in cart (respecting each item's selected unit)
 $('#priceTier').on('change', function() {
     const tier = $(this).val();
     $('.card-item-price').each(function() {
@@ -475,12 +502,7 @@ $('#priceTier').on('change', function() {
         $(this).text('<?= CURRENCY ?> ' + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     });
     cart.forEach(item => {
-        const p = catalogProducts.find(x => parseInt(x.id) === item.product_id);
-        if (p) {
-            if (tier === 'wholesale') item.price = parseFloat(p.wholesale_price || p.retail_price);
-            else if (tier === 'contractor') item.price = parseFloat(p.contractor_price || p.retail_price);
-            else item.price = parseFloat(p.retail_price);
-        }
+        item.price = resolveUnitTierPrice(item, tier);
     });
     renderCart();
 });
@@ -488,16 +510,16 @@ $('#priceTier').on('change', function() {
 // Add to Cart & auto-focus Quantity field
 function addToCart(product) {
     const tier = $('#priceTier').val();
-    let basePrice = parseFloat(product.retail_price);
-    if (tier === 'wholesale') basePrice = parseFloat(product.wholesale_price || product.retail_price);
-    if (tier === 'contractor') basePrice = parseFloat(product.contractor_price || product.retail_price);
+    const bRet = parseFloat(product.retail_price) || 0;
+    const bWho = parseFloat(product.wholesale_price || product.retail_price) || 0;
+    const bCon = parseFloat(product.contractor_price || product.retail_price) || 0;
 
     let targetIdx = cart.findIndex(i => i.product_id === parseInt(product.id) && parseInt(i.unit_id) === parseInt(product.unit_id));
 
     if (targetIdx !== -1) {
         cart[targetIdx].qty += 1;
     } else {
-        cart.push({
+        const newItem = {
             product_id: parseInt(product.id),
             name: product.name,
             code: product.code,
@@ -506,12 +528,16 @@ function addToCart(product) {
             unit_id: parseInt(product.unit_id),
             unit_name: product.unit_name,
             conversion_factor: 1,
-            base_price: basePrice,
-            price: basePrice,
+            base_retail: bRet,
+            base_wholesale: bWho,
+            base_contractor: bCon,
+            price: bRet,
             qty: 1,
             max_stock: parseFloat(product.stock_qty),
             alt_units: product.alt_units || []
-        });
+        };
+        newItem.price = resolveUnitTierPrice(newItem, tier);
+        cart.push(newItem);
         targetIdx = cart.length - 1;
     }
 
@@ -521,27 +547,17 @@ function addToCart(product) {
     renderCart(targetIdx, 'qty');
 }
 
+// Show ONLY this product's Base Unit and its configured Related Units
 function buildUnitOptions(item) {
-    let opts = `<option value="${item.base_unit_id}" data-factor="1" ${parseInt(item.unit_id) === parseInt(item.base_unit_id) ? 'selected' : ''}>${item.base_unit_name} (Base)</option>`;
-    const addedIds = new Set([parseInt(item.base_unit_id)]);
+    let opts = `<option value="${item.base_unit_id}" data-factor="1" ${parseInt(item.unit_id) === parseInt(item.base_unit_id) ? 'selected' : ''}>${item.base_unit_name}</option>`;
 
     if (Array.isArray(item.alt_units)) {
         item.alt_units.forEach(au => {
             const uid = parseInt(au.unit_id);
-            addedIds.add(uid);
             const sel = parseInt(item.unit_id) === uid ? 'selected' : '';
-            const priceAttr = au.unit_price !== null ? `data-unit-price="${au.unit_price}"` : '';
-            opts += `<option value="${uid}" data-factor="${au.conversion_factor}" ${priceAttr} ${sel}>${au.unit_name} (×${parseFloat(au.conversion_factor)})</option>`;
+            opts += `<option value="${uid}" data-factor="${au.conversion_factor}" ${sel}>${au.unit_name} (×${parseFloat(au.conversion_factor)})</option>`;
         });
     }
-
-    allUnits.forEach(u => {
-        const uid = parseInt(u.id);
-        if (!addedIds.has(uid)) {
-            const sel = parseInt(item.unit_id) === uid ? 'selected' : '';
-            opts += `<option value="${uid}" data-factor="1" ${sel}>${u.name} (${u.code})</option>`;
-        }
-    });
 
     return opts;
 }
@@ -667,17 +683,11 @@ function updateUnit(idx, selectEl) {
     const opt = selectEl.options[selectEl.selectedIndex];
     const unitId = parseInt(selectEl.value);
     const factor = parseFloat(opt.getAttribute('data-factor')) || 1;
-    const customPrice = opt.getAttribute('data-unit-price');
 
     cart[idx].unit_id = unitId;
     cart[idx].unit_name = opt.text.split(' (')[0];
     cart[idx].conversion_factor = factor;
-
-    if (customPrice !== null && customPrice !== '') {
-        cart[idx].price = parseFloat(customPrice);
-    } else {
-        cart[idx].price = parseFloat((cart[idx].base_price * factor).toFixed(2));
-    }
+    cart[idx].price = resolveUnitTierPrice(cart[idx], $('#priceTier').val());
     renderCart(idx, 'price');
 }
 

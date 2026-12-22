@@ -240,21 +240,13 @@ function addPurItem(p) {
 }
 
 function buildPurUnitOpts(item) {
-    let opts = `<option value="${item.base_unit_id}" data-factor="1" ${parseInt(item.unit_id) === parseInt(item.base_unit_id) ? 'selected' : ''}>${item.base_unit_name} (Base)</option>`;
-    const seen = new Set([parseInt(item.base_unit_id)]);
+    let opts = `<option value="${item.base_unit_id}" data-factor="1" ${parseInt(item.unit_id) === parseInt(item.base_unit_id) ? 'selected' : ''}>${item.base_unit_name}</option>`;
     if (Array.isArray(item.alt_units)) {
         item.alt_units.forEach(au => {
             const uid = parseInt(au.unit_id);
-            seen.add(uid);
             opts += `<option value="${uid}" data-factor="${au.conversion_factor}" ${parseInt(item.unit_id) === uid ? 'selected' : ''}>${au.unit_name} (×${parseFloat(au.conversion_factor)})</option>`;
         });
     }
-    allUnits.forEach(u => {
-        const uid = parseInt(u.id);
-        if (!seen.has(uid)) {
-            opts += `<option value="${uid}" data-factor="1" ${parseInt(item.unit_id) === uid ? 'selected' : ''}>${u.name} (${u.code})</option>`;
-        }
-    });
     return opts;
 }
 

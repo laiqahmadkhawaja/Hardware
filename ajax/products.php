@@ -89,7 +89,7 @@ if ($action === 'search' || $action === 'get_all') {
 
     if (!empty($prod_ids)) {
         $ids_str = implode(',', $prod_ids);
-        $pu_res = $conn->query("SELECT pu.product_id, pu.unit_id, pu.conversion_factor, pu.unit_price, u.name as unit_name, u.code as unit_code, u.step_value
+        $pu_res = $conn->query("SELECT pu.product_id, pu.unit_id, pu.conversion_factor, pu.unit_price, pu.wholesale_price, pu.contractor_price, u.name as unit_name, u.code as unit_code, u.step_value
                                 FROM product_units pu
                                 JOIN units u ON pu.unit_id = u.id
                                 WHERE pu.product_id IN ($ids_str)");
