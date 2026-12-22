@@ -189,3 +189,50 @@ function recalc_supplier_balance($conn, $supplier_id) {
     $stmt->execute();
     return $running;
 }
+
+// Fetch active payment methods with their linked account types & default accounts
+function get_payment_methods($conn, $include_credit = true) {
+    $where = $include_credit ? "is_active = 1" : "is_active = 1 AND account_type != 'none'";
+    $res = @$conn->query("SELECT * FROM payment_methods WHERE $where ORDER BY sort_order ASC, id ASC");
+    $rows = [];
+    if ($res) {
+        while ($r = $res->fetch_assoc()) $rows[] = $r;
+    }
+    if (empty($rows)) {
+        $rows = [
+            ['code' => 'cash', 'name' => 'Cash', 'account_type' => 'cash', 'default_account_id' => 1, 'requires_account' => 1],
+            ['code' => 'bank', 'name' => 'Bank Transfer', 'account_type' => 'bank', 'default_account_id' => 2, 'requires_account' => 1],
+            ['code' => 'jazzcash', 'name' => 'JazzCash', 'account_type' => 'mobile_wallet', 'default_account_id' => 3, 'requires_account' => 1],
+            ['code' => 'easypaisa', 'name' => 'Easypaisa', 'account_type' => 'mobile_wallet', 'default_account_id' => 3, 'requires_account' => 1],
+            ['code' => 'partial', 'name' => 'Partial Payment', 'account_type' => 'all', 'default_account_id' => 1, 'requires_account' => 1],
+        ];
+        if ($include_credit) {
+            $rows[] = ['code' => 'credit', 'name' => 'Credit / Khata', 'account_type' => 'none', 'default_account_id' => null, 'requires_account' => 0];
+        }
+    }
+    return $rows;
+}
+
+function render_payment_method_options($conn, $selected_code = 'cash', $include_credit = true) {
+    $methods = get_payment_methods($conn, $include_credit);
+    $html = '';
+    foreach ($methods as $m) {
+        $sel = ($m['code'] === $selected_code) ? 'selected' : '';
+        $def = (int)($m['default_account_id'] ?? 0);
+        $req = (int)($m['requires_account'] ?? 1);
+        $html .= '<option value="' . clean_input($m['code']) . '" data-account-type="' . clean_input($m['account_type']) . '" data-default-account="' . $def . '" data-requires-account="' . $req . '" ' . $sel . '>' . clean_input($m['name']) . '</option>';
+    }
+    return $html;
+}
+
+function render_account_options($conn, $selected_id = 0) {
+    $res = $conn->query("SELECT id, name, account_type FROM financial_accounts ORDER BY id ASC");
+    $html = '';
+    if ($res) {
+        while ($a = $res->fetch_assoc()) {
+            $sel = ((int)$selected_id === (int)$a['id']) ? 'selected' : '';
+            $html .= '<option value="' . (int)$a['id'] . '" data-account-type="' . clean_input($a['account_type']) . '" ' . $sel . '>' . clean_input($a['name']) . '</option>';
+        }
+    }
+    return $html;
+}

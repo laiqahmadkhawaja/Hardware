@@ -116,18 +116,14 @@ include __DIR__ . '/../../includes/header.php';
             <div class="row g-2 mb-3">
                 <div class="col-6">
                     <label class="form-label small fw-bold">Payment Method</label>
-                    <select id="editPayMethod" class="form-select form-select-sm">
-                        <?php foreach (['cash', 'bank', 'jazzcash', 'easypaisa'] as $pm): ?>
-                            <option value="<?= $pm ?>" <?= ($sale['payment_method'] ?? 'cash') === $pm ? 'selected' : '' ?>><?= ucfirst($pm) ?></option>
-                        <?php endforeach; ?>
+                    <select id="editPayMethod" class="form-select form-select-sm" data-payment-filter-target="#editAccountId" data-payment-filter-container="#editAccountWrap">
+                        <?= render_payment_method_options($conn, $sale['payment_method'] ?? 'cash', true) ?>
                     </select>
                 </div>
-                <div class="col-6">
+                <div class="col-6" id="editAccountWrap">
                     <label class="form-label small fw-bold">Deposit Account</label>
                     <select id="editAccountId" class="form-select form-select-sm">
-                        <?php while ($a = $accounts->fetch_assoc()): ?>
-                            <option value="<?= $a['id'] ?>" <?= ($sale['account_id'] ?? 1) == $a['id'] ? 'selected' : '' ?>><?= clean_input($a['name']) ?></option>
-                        <?php endwhile; ?>
+                        <?= render_account_options($conn, $sale['account_id'] ?? 1) ?>
                     </select>
                 </div>
             </div>

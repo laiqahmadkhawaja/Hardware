@@ -248,20 +248,15 @@ include __DIR__ . '/../../includes/header.php';
                         </div>
                         <div class="col-6">
                             <label class="form-label small fw-bold">Method</label>
-                            <select name="payment_method" id="ecpMethod" class="form-select">
-                                <option value="cash">Cash</option>
-                                <option value="bank">Bank</option>
-                                <option value="jazzcash">JazzCash</option>
-                                <option value="easypaisa">Easypaisa</option>
+                            <select name="payment_method" id="ecpMethod" class="form-select" data-payment-filter-target="#ecpAccount" data-payment-filter-container="#ecpAccountWrap">
+                                <?= render_payment_method_options($conn, 'cash', false) ?>
                             </select>
                         </div>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-3" id="ecpAccountWrap">
                         <label class="form-label small fw-bold">Deposit Account</label>
                         <select name="account_id" id="ecpAccount" class="form-select">
-                            <?php while ($a = $accounts->fetch_assoc()): ?>
-                                <option value="<?= $a['id'] ?>"><?= clean_input($a['name']) ?></option>
-                            <?php endwhile; ?>
+                            <?= render_account_options($conn) ?>
                         </select>
                     </div>
                     <div class="mb-2">

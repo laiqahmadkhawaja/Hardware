@@ -80,20 +80,15 @@ include __DIR__ . '/../../includes/header.php';
             </div>
             <div class="mb-3">
                 <label class="form-label small fw-bold">Refund Method</label>
-                <select id="lrRefundMethod" class="form-select">
-                    <option value="credit_adjustment">Adjust Customer Khata / Credit</option>
-                    <option value="cash">Cash Refund</option>
-                    <option value="bank">Bank Refund</option>
-                    <option value="jazzcash">JazzCash</option>
-                    <option value="easypaisa">Easypaisa</option>
+                <select id="lrRefundMethod" class="form-select" data-payment-filter-target="#lrAccountId" data-payment-filter-container="#lrAccWrap">
+                    <option value="credit_adjustment" data-account-type="none" data-requires-account="0">Adjust Customer Khata / Credit</option>
+                    <?= render_payment_method_options($conn, 'credit_adjustment', false) ?>
                 </select>
             </div>
             <div class="mb-3" id="lrAccWrap" style="display:none;">
                 <label class="form-label small fw-bold">Refund From Account</label>
                 <select id="lrAccountId" class="form-select">
-                    <?php while ($a = $accounts->fetch_assoc()): ?>
-                        <option value="<?= $a['id'] ?>"><?= clean_input($a['name']) ?></option>
-                    <?php endwhile; ?>
+                    <?= render_account_options($conn) ?>
                 </select>
             </div>
             <div class="mb-3" id="lrAmtWrap" style="display:none;">

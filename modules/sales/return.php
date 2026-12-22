@@ -85,20 +85,15 @@ include __DIR__ . '/../../includes/header.php';
     <div class="row g-3 align-items-end">
         <div class="col-md-3">
             <label class="form-label small fw-bold">Refund Handling</label>
-            <select id="refundMethod" class="form-select">
-                <option value="credit_adjustment">Adjust Customer Khata / Credit</option>
-                <option value="cash">Cash Refund</option>
-                <option value="bank">Bank Refund</option>
-                <option value="jazzcash">JazzCash</option>
-                <option value="easypaisa">Easypaisa</option>
+            <select id="refundMethod" class="form-select" data-payment-filter-target="#refundAccountId" data-payment-filter-container="#refundAccountWrap">
+                <option value="credit_adjustment" data-account-type="none" data-requires-account="0">Adjust Customer Khata / Credit</option>
+                <?= render_payment_method_options($conn, 'credit_adjustment', false) ?>
             </select>
         </div>
         <div class="col-md-3" id="refundAccountWrap" style="display:none;">
             <label class="form-label small fw-bold">Refund From Account</label>
             <select id="refundAccountId" class="form-select">
-                <?php while ($a = $accounts->fetch_assoc()): ?>
-                    <option value="<?= $a['id'] ?>"><?= clean_input($a['name']) ?></option>
-                <?php endwhile; ?>
+                <?= render_account_options($conn) ?>
             </select>
         </div>
         <div class="col-md-3" id="refundAmountWrap" style="display:none;">

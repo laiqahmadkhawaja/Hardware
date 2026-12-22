@@ -99,13 +99,19 @@ include __DIR__ . '/../../includes/header.php';
                 <span class="fw-bold">Grand Total:</span>
                 <strong class="fs-5 text-primary" id="epGrandTotal"><?= CURRENCY ?> 0.00</strong>
             </div>
-            <div class="mb-3">
-                <label class="form-label small fw-bold">Paid From Account</label>
-                <select id="epAccountId" class="form-select form-select-sm">
-                    <?php while ($a = $accounts->fetch_assoc()): ?>
-                        <option value="<?= $a['id'] ?>" <?= ($pur['account_id'] ?? 1) == $a['id'] ? 'selected' : '' ?>><?= clean_input($a['name']) ?></option>
-                    <?php endwhile; ?>
-                </select>
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label small fw-bold">Payment Method</label>
+                    <select id="epPayMethod" class="form-select form-select-sm" data-payment-filter-target="#epAccountId" data-payment-filter-container="#epAccountWrap">
+                        <?= render_payment_method_options($conn, 'cash', true) ?>
+                    </select>
+                </div>
+                <div class="col-6" id="epAccountWrap">
+                    <label class="form-label small fw-bold">Paid From Account</label>
+                    <select id="epAccountId" class="form-select form-select-sm">
+                        <?= render_account_options($conn, $pur['account_id'] ?? 1) ?>
+                    </select>
+                </div>
             </div>
             <div class="mb-3">
                 <label class="form-label small fw-bold">Paid Amount (<?= CURRENCY ?>)</label>
@@ -178,6 +184,7 @@ $('#btnUpdatePur').click(function() {
             supplier_id: $('#epSupplierId').val(),
             supplier_invoice_no: $('#epSupInv').val(),
             date: $('#epDate').val(),
+            payment_method: $('#epPayMethod').val(),
             account_id: $('#epAccountId').val(),
             paid_amount: parseFloat($('#epPaid').val()) || 0,
             items: epCart

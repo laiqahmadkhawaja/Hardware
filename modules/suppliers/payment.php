@@ -94,21 +94,16 @@ include __DIR__ . '/../../includes/header.php';
                 </div>
                 <div class="col-md-6">
                     <label class="form-label small fw-bold">Payment Method *</label>
-                    <select name="payment_method" class="form-select" required>
-                        <option value="cash">Cash (کاؤنٹر کیش)</option>
-                        <option value="bank">Bank Transfer (آن لائن)</option>
-                        <option value="jazzcash">JazzCash</option>
-                        <option value="easypaisa">Easypaisa</option>
+                    <select name="payment_method" id="spMethod" class="form-select" data-payment-filter-target="#spAccount" data-payment-filter-container="#spAccountWrap" required>
+                        <?= render_payment_method_options($conn, 'cash', false) ?>
                     </select>
                 </div>
             </div>
 
-            <div class="mb-3">
+            <div class="mb-3" id="spAccountWrap">
                 <label class="form-label small fw-bold">Disburse From Account *</label>
-                <select name="account_id" class="form-select" required>
-                    <?php while ($a = $accounts->fetch_assoc()): ?>
-                        <option value="<?= $a['id'] ?>"><?= clean_input($a['name']) ?> (Balance: <?= CURRENCY ?> <?= number_format($a['balance'], 2) ?>)</option>
-                    <?php endwhile; ?>
+                <select name="account_id" id="spAccount" class="form-select" required>
+                    <?= render_account_options($conn) ?>
                 </select>
             </div>
 

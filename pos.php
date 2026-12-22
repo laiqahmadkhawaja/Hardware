@@ -253,19 +253,14 @@ include __DIR__ . '/includes/header.php';
                     <div class="row g-2">
                         <div class="col-6">
                             <label class="form-label small fw-bold">Payment Method</label>
-                            <select id="paymentMethod" class="form-select form-select-sm">
-                                <option value="cash">Cash (نقد)</option>
-                                <option value="bank">Bank Transfer</option>
-                                <option value="jazzcash">JazzCash</option>
-                                <option value="easypaisa">Easypaisa</option>
+                            <select id="paymentMethod" class="form-select form-select-sm" data-payment-filter-target="#accountId" data-payment-filter-container="#posAccountWrap">
+                                <?= render_payment_method_options($conn, 'cash', true) ?>
                             </select>
                         </div>
-                        <div class="col-6">
+                        <div class="col-6" id="posAccountWrap">
                             <label class="form-label small fw-bold">Deposit Account</label>
                             <select id="accountId" class="form-select form-select-sm">
-                                <?php while ($a = $accounts->fetch_assoc()): ?>
-                                    <option value="<?= $a['id'] ?>"><?= clean_input($a['name']) ?></option>
-                                <?php endwhile; ?>
+                                <?= render_account_options($conn) ?>
                             </select>
                         </div>
                     </div>
@@ -754,6 +749,14 @@ function recalculateTotals() {
 }
 
 $('#txtDiscount, #txtPaidAmount').on('input', recalculateTotals);
+
+$('#paymentMethod').on('change', function() {
+    const accType = $(this).find('option:selected').data('account-type');
+    if (accType === 'none') {
+        $('#txtPaidAmount').val('0');
+        recalculateTotals();
+    }
+});
 
 $('#btnExactPaid').click(function() {
     let subtotal = 0;

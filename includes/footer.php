@@ -33,6 +33,69 @@ $(function() {
     }
 });
 
+// Global Payment Method -> Linked Financial Account filter
+window.bindPaymentAccountFilter = function(methodSelector, accountSelector, containerSelector) {
+    const $method = $(methodSelector);
+    const $account = $(accountSelector);
+    if (!$method.length || !$account.length) return;
+
+    function syncAccounts(forceDefault) {
+        const $opt = $method.find('option:selected');
+        const accType = ($opt.data('account-type') || 'all').toString();
+        const defAcc = ($opt.data('default-account') || '').toString();
+        const reqAttr = $opt.attr('data-requires-account');
+        const reqAcc = reqAttr !== undefined ? parseInt(reqAttr) : 1;
+        const $wrap = containerSelector ? $(containerSelector) : $account.closest('[class*="col-"], .mb-3, .mb-2');
+
+        if (reqAcc === 0 || accType === 'none') {
+            $wrap.addClass('d-none');
+            $account.prop('disabled', true).val('');
+            return;
+        }
+
+        $wrap.removeClass('d-none');
+        $account.prop('disabled', false);
+
+        let firstMatchVal = null;
+        let currentVisible = false;
+        const curVal = ($account.val() || '').toString();
+
+        $account.find('option').each(function() {
+            const $o = $(this);
+            const oType = ($o.data('account-type') || '').toString();
+            const match = (accType === 'all' || oType === accType);
+            $o.prop('hidden', !match).prop('disabled', !match);
+            if (match) {
+                if (firstMatchVal === null) firstMatchVal = $o.val();
+                if ($o.val() === curVal) currentVisible = true;
+            }
+        });
+
+        if (forceDefault || !currentVisible) {
+            if (defAcc && $account.find('option[value="' + defAcc + '"]:not(:disabled)').length) {
+                $account.val(defAcc);
+            } else if (firstMatchVal !== null) {
+                $account.val(firstMatchVal);
+            } else {
+                $account.val('');
+            }
+        }
+    }
+
+    $method.on('change', function() {
+        syncAccounts(true);
+    });
+    syncAccounts(false);
+};
+
+$(function() {
+    $('select[data-payment-filter-target]').each(function() {
+        const target = $(this).data('payment-filter-target');
+        const container = $(this).data('payment-filter-container') || null;
+        window.bindPaymentAccountFilter(this, target, container);
+    });
+});
+
 // Sidebar Toggle & Dismiss on Mobile
 (function() {
     const toggle = document.getElementById('sidebarToggle');

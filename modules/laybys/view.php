@@ -183,20 +183,15 @@ include __DIR__ . '/../../includes/header.php';
                     </div>
                     <div class="col-6">
                         <label class="form-label small fw-bold">Method</label>
-                        <select id="instMethod" class="form-select">
-                            <option value="cash">Cash</option>
-                            <option value="bank">Bank Transfer</option>
-                            <option value="jazzcash">JazzCash</option>
-                            <option value="easypaisa">Easypaisa</option>
+                        <select id="instMethod" class="form-select" data-payment-filter-target="#instAccount" data-payment-filter-container="#instAccountWrap">
+                            <?= render_payment_method_options($conn, 'cash', false) ?>
                         </select>
                     </div>
                 </div>
-                <div class="mb-3">
+                <div class="mb-3" id="instAccountWrap">
                     <label class="form-label small fw-bold">Deposit Account</label>
                     <select id="instAccount" class="form-select">
-                        <?php $accounts->data_seek(0); while ($a = $accounts->fetch_assoc()): ?>
-                            <option value="<?= $a['id'] ?>"><?= clean_input($a['name']) ?></option>
-                        <?php endwhile; ?>
+                        <?= render_account_options($conn) ?>
                     </select>
                 </div>
                 <div class="mb-2">
