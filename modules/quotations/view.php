@@ -35,10 +35,15 @@ include __DIR__ . '/../../includes/header.php';
         <h4 class="fw-bold mb-0">Quotation / Rate Estimation: <?= clean_input($quo['quotation_no']) ?></h4>
         <small class="text-muted">Issued to <?= clean_input($quo['customer_name']) ?></small>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
         <a href="<?= BASE_URL ?>/modules/quotations/index.php" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-arrow-left me-1"></i> Back to Quotations
         </a>
+        <?php if ($quo['status'] !== 'converted'): ?>
+            <a href="<?= BASE_URL ?>/pos.php?quote_id=<?= $quo['id'] ?>" class="btn btn-primary btn-sm fw-bold">
+                <i class="bi bi-cart-check me-1"></i> Convert to POS Sale
+            </a>
+        <?php endif; ?>
         <button class="btn btn-dark btn-sm" onclick="window.print()">
             <i class="bi bi-printer me-1"></i> Print Quotation
         </button>

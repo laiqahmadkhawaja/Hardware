@@ -7,6 +7,20 @@ require_once __DIR__ . '/../../includes/functions.php';
 check_auth();
 require_permission('quotations');
 
+if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id'])) {
+    if (!can_delete_records()) {
+        set_flash('error', 'You do not have permission to delete quotations.');
+        header("Location: " . BASE_URL . "/modules/quotations/index.php");
+        exit;
+    }
+    $del_id = (int)$_GET['id'];
+    $conn->query("DELETE FROM quotations WHERE id = $del_id");
+    log_audit($conn, 'DELETE_QUOTATION', "QUO-$del_id", "Deleted quotation #$del_id");
+    set_flash('success', 'Quotation deleted successfully.');
+    header("Location: " . BASE_URL . "/modules/quotations/index.php");
+    exit;
+}
+
 $page_title = __('quotations');
 
 $quotations = $conn->query("SELECT q.*, c.name as customer_name, c.name_ur as customer_name_ur 
@@ -57,10 +71,18 @@ include __DIR__ . '/../../includes/header.php';
                                     <span class="badge bg-warning text-dark">Pending</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
                                 <a href="<?= BASE_URL ?>/modules/quotations/view.php?id=<?= $q['id'] ?>" class="btn btn-sm btn-light border" title="View & Print">
                                     <i class="bi bi-eye"></i>
                                 </a>
+                                <a href="<?= BASE_URL ?>/pos.php?quote_id=<?= $q['id'] ?>" class="btn btn-sm btn-outline-primary" title="Convert to POS Sale">
+                                    <i class="bi bi-cart-check"></i>
+                                </a>
+                                <?php if (can_delete_records()): ?>
+                                    <a href="?action=delete&id=<?= $q['id'] ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this quotation?')" title="Delete Quotation">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endwhile; ?>

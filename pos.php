@@ -65,6 +65,49 @@ if ($units_res) {
     }
 }
 
+// Optional: preload quotation into POS when converting from Quotation
+$preload_quote_id = (int)($_GET['quote_id'] ?? 0);
+$preload_quote_data = null;
+if ($preload_quote_id > 0) {
+    $q_row = $conn->query("SELECT * FROM quotations WHERE id = $preload_quote_id LIMIT 1")->fetch_assoc();
+    if ($q_row) {
+        $qi_res = $conn->query("SELECT qi.*, p.name, p.code, p.base_unit_id, p.retail_price, p.wholesale_price, p.contractor_price,
+                                       u.name as unit_name, bu.name as base_unit_name, IFNULL(sb.quantity, 0) as stock_qty
+                                FROM quotation_items qi
+                                JOIN products p ON qi.product_id = p.id
+                                JOIN units u ON qi.unit_id = u.id
+                                JOIN units bu ON p.base_unit_id = bu.id
+                                LEFT JOIN stock_balances sb ON p.id = sb.product_id AND sb.warehouse_id = 1
+                                WHERE qi.quotation_id = $preload_quote_id");
+        $q_items = [];
+        while ($qr = $qi_res->fetch_assoc()) {
+            $pid = (int)$qr['product_id'];
+            $q_items[] = [
+                'product_id' => $pid,
+                'name' => $qr['name'],
+                'code' => $qr['code'],
+                'base_unit_id' => (int)$qr['base_unit_id'],
+                'base_unit_name' => $qr['base_unit_name'],
+                'unit_id' => (int)$qr['unit_id'],
+                'unit_name' => $qr['unit_name'],
+                'conversion_factor' => 1,
+                'base_retail' => (float)$qr['retail_price'],
+                'base_wholesale' => (float)($qr['wholesale_price'] ?: $qr['retail_price']),
+                'base_contractor' => (float)($qr['contractor_price'] ?: $qr['retail_price']),
+                'price' => (float)$qr['unit_price'],
+                'qty' => (float)$qr['quantity'],
+                'max_stock' => (float)$qr['stock_qty'],
+                'alt_units' => $all_products[array_search($pid, array_column($all_products, 'id'))]['alt_units'] ?? []
+            ];
+        }
+        $preload_quote_data = [
+            'customer_id' => (int)$q_row['customer_id'],
+            'discount_amount' => (float)$q_row['discount_amount'],
+            'items' => $q_items
+        ];
+    }
+}
+
 $page_title = __('pos');
 include __DIR__ . '/includes/header.php';
 ?>
@@ -308,6 +351,15 @@ include __DIR__ . '/includes/header.php';
 let cart = [];
 const catalogProducts = <?= json_encode($all_products) ?>;
 let allUnits = <?= json_encode($all_units) ?>;
+const preloadQuote = <?= json_encode($preload_quote_data) ?>;
+if (preloadQuote && Array.isArray(preloadQuote.items) && preloadQuote.items.length > 0) {
+    cart = preloadQuote.items;
+    $(function() {
+        if (preloadQuote.customer_id) $('#customerId').val(preloadQuote.customer_id).trigger('change');
+        if (preloadQuote.discount_amount) $('#txtDiscount').val(preloadQuote.discount_amount);
+        renderCart();
+    });
+}
 
 function addProductFromCard(idx) {
     if (catalogProducts[idx]) {
